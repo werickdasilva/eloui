@@ -11,3 +11,4 @@ rust-version = "1.100"
 license = "Apache-2.0"
 
 [workspace.dependencies]
+xilem = "0.5.0"
