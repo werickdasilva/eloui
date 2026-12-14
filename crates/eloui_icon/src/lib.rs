@@ -12,6 +12,8 @@ use xilem::{
     view::{Svg, sized_box, svg},
 };
 
+pub use usvg;
+
 type RawColor = [u8; 4];
 
 pub trait IconSource: Clone + PartialEq + Eq + Hash + Send + Sync + 'static {
