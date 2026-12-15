@@ -1,7 +1,6 @@
 [workspace]
 members = [
-    "crates/eloui"
-]
+    "crates/eloui", "crates/eloui_icon"]
 resolver = "2"
 
 [workspace.package]
