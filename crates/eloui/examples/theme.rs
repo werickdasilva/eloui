@@ -9,11 +9,11 @@
 use eloui::theme::{
     ColorRole, ColorScheme, FontWeight, TextVariant, ThemeData, ThemeStore, palette,
 };
-use eloui::view::text;
+use eloui::view::{ButtonSize, button, text};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
-use xilem::view::{CrossAxisAlignment, button, flex_col, flex_row, portal, sized_box};
+use xilem::view::{CrossAxisAlignment, flex_col, flex_row, portal, sized_box};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
 
@@ -31,6 +31,39 @@ fn toggle_theme(state: &mut AppState) {
     } else {
         ThemeData::dark()
     });
+}
+
+fn noop(_state: &mut AppState) {}
+
+fn button_section() -> impl WidgetView<AppState> + use<> {
+    flex_col((
+        text("Buttons")
+            .variant(TextVariant::TitleMedium)
+            .color_role(ColorRole::Primary),
+        text("Themed buttons with variants, sizes, states and focus ring.")
+            .variant(TextVariant::BodyMedium),
+        flex_row((
+            button("Primary").on_press(noop).primary(),
+            button("Secondary").on_press(noop).secondary(),
+            button("Tertiary").on_press(noop).tertiary(),
+        ))
+        .gap(Length::px(8.0)),
+        flex_row((
+            button("Danger").on_press(noop).danger(),
+            button("Outline").on_press(noop).outline(),
+            button("Ghost").on_press(noop).ghost(),
+        ))
+        .gap(Length::px(8.0)),
+        flex_row((
+            button("Small").on_press(noop).size(ButtonSize::Small),
+            button("Medium").on_press(noop).size(ButtonSize::Medium),
+            button("Large").on_press(noop).size(ButtonSize::Large),
+            button("Disabled").on_press(noop).disabled(true),
+        ))
+        .gap(Length::px(8.0)),
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Start)
+    .gap(Length::px(8.0))
 }
 
 fn type_scale(gap: Length) -> impl WidgetView<AppState> + use<> {
@@ -128,11 +161,7 @@ fn color_system_section(scheme: &ColorScheme) -> impl WidgetView<AppState> + use
     .gap(Length::px(8.0))
 }
 
-fn header(
-    theme: &ThemeData,
-    is_dark: bool,
-    toggle_label: &'static str,
-) -> impl WidgetView<AppState> + use<> {
+fn header(is_dark: bool, toggle_label: &'static str) -> impl WidgetView<AppState> + use<> {
     let theme_name = if is_dark { "dark" } else { "light" };
     flex_col((
         text("eloui_theme")
@@ -141,13 +170,7 @@ fn header(
         text("TextView resolves its style from the ThemeData provided by ThemeStore.")
             .variant(TextVariant::BodyLarge),
         text(format!("Active theme: {theme_name}")).variant(TextVariant::LabelMedium),
-        button(
-            text(toggle_label)
-                .variant(TextVariant::LabelLarge)
-                .color_role(ColorRole::OnPrimary),
-            toggle_theme,
-        )
-        .background_color(theme.color(ColorRole::Primary)),
+        button(toggle_label).on_press(toggle_theme).primary(),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Stretch)
     .gap(Length::px(8.0))
@@ -185,8 +208,9 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
     let wide_letter_spacing = default_letter_spacing.with_letter_spacing(6.0);
 
     let content = flex_col((
-        header(&theme, is_dark, toggle_label),
+        header(is_dark, toggle_label),
         color_system_section(scheme),
+        button_section(),
         text("Type scale")
             .variant(TextVariant::TitleMedium)
             .color_role(ColorRole::Primary),
