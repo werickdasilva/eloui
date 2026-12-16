@@ -1,4 +1,4 @@
-use crate::theme::{Color, TextStyle, TextTheme, TextVariant, current_theme};
+use crate::theme::{Color, TextStyle, TextTheme, TextVariant, ThemeData, current_theme};
 
 use xilem::{
     Pod, TextAlign, ViewCtx,
@@ -20,6 +20,32 @@ pub fn text(text: impl Into<ArcStr>) -> TextView {
     TextView::new(text)
 }
 
+/// A per-instance [`TextView`] theme override.
+///
+/// This is accepted by [`TextView::theme`]. Passing a [`TextTheme`] replaces
+/// the type scale while still allowing [`TextView::variant`] to select a role.
+/// Passing a [`TextStyle`] sets the complete style directly and bypasses the
+/// type scale.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TextViewTheme {
+    /// Replaces the type scale used by [`TextView::variant`].
+    Scale(Box<TextTheme>),
+    /// Sets an exact style, ignoring the active [`TextVariant`].
+    Style(TextStyle),
+}
+
+impl From<TextTheme> for TextViewTheme {
+    fn from(theme: TextTheme) -> Self {
+        Self::Scale(Box::new(theme))
+    }
+}
+
+impl From<TextStyle> for TextViewTheme {
+    fn from(style: TextStyle) -> Self {
+        Self::Style(style)
+    }
+}
+
 /// A text view styled by the active `ThemeData`.
 ///
 /// The resolved [`TextStyle`] is stored in the view state and compared in
@@ -32,6 +58,7 @@ pub struct TextView {
     text: ArcStr,
     variant: TextVariant,
     color: Option<Color>,
+    theme: Option<TextViewTheme>,
     text_alignment: TextAlign,
 }
 
@@ -42,6 +69,7 @@ impl TextView {
             text: text.into(),
             variant: TextVariant::default(),
             color: None,
+            theme: None,
             text_alignment: TextAlign::default(),
         }
     }
@@ -49,6 +77,20 @@ impl TextView {
     /// Sets the type-scale role of this text.
     pub fn variant(mut self, variant: TextVariant) -> Self {
         self.variant = variant;
+        self
+    }
+
+    /// Overrides the theme for this text instance.
+    ///
+    /// Pass a [`TextTheme`] to replace the type scale while still selecting a
+    /// role with [`variant`](Self::variant), or pass a [`TextStyle`] to set the
+    /// complete style and bypass the type scale entirely. This takes precedence
+    /// over the shared theme in the environment.
+    ///
+    /// A per-instance [`color`](Self::color) override is still applied on top
+    /// of the chosen style.
+    pub fn theme(mut self, theme: impl Into<TextViewTheme>) -> Self {
+        self.theme = Some(theme.into());
         self
     }
 
@@ -65,9 +107,18 @@ impl TextView {
     }
 
     fn resolve_style(&self, ctx: &mut ViewCtx) -> TextStyle {
-        let mut style = current_theme(ctx)
-            .map(|theme| theme.text_style(self.variant))
-            .unwrap_or_else(|| TextTheme::default().style(self.variant));
+        let global_theme = current_theme(ctx);
+        self.resolve_style_with(global_theme.as_deref())
+    }
+
+    fn resolve_style_with(&self, global_theme: Option<&ThemeData>) -> TextStyle {
+        let mut style = match &self.theme {
+            Some(TextViewTheme::Scale(theme)) => theme.style(self.variant),
+            Some(TextViewTheme::Style(style)) => *style,
+            None => global_theme
+                .map(|theme| theme.text_style(self.variant))
+                .unwrap_or_else(|| TextTheme::default().style(self.variant)),
+        };
 
         if let Some(color) = self.color {
             style.color = color;
@@ -150,5 +201,80 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TextView 
         _app_state: &mut State,
     ) -> MessageResult<Action> {
         MessageResult::Nop
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::FontWeight;
+
+    fn custom_style() -> TextStyle {
+        TextStyle {
+            font_size: 20.0,
+            font_weight: FontWeight::BOLD,
+            line_height: 28.0,
+            letter_spacing: 1.0,
+            color: Color::from_rgb8(1, 2, 3),
+        }
+    }
+
+    #[test]
+    fn explicit_text_style_bypasses_variant_and_global_theme() {
+        let view = TextView::new("hello")
+            .variant(TextVariant::DisplayLarge)
+            .theme(custom_style());
+
+        assert_eq!(
+            view.resolve_style_with(Some(&ThemeData::dark())),
+            custom_style()
+        );
+    }
+
+    #[test]
+    fn explicit_color_overrides_explicit_style_color() {
+        let override_color = Color::from_rgb8(9, 8, 7);
+        let view = TextView::new("hello")
+            .theme(custom_style())
+            .color(override_color);
+
+        let style = view.resolve_style_with(None);
+        assert_eq!(style.color, override_color);
+        assert_eq!(style.font_size, custom_style().font_size);
+    }
+
+    #[test]
+    fn explicit_text_theme_uses_variant_selection() {
+        let custom_theme = TextTheme {
+            body_medium: custom_style(),
+            ..TextTheme::default()
+        };
+        let view = TextView::new("hello").theme(custom_theme);
+
+        assert_eq!(
+            view.resolve_style_with(Some(&ThemeData::dark())),
+            custom_style()
+        );
+    }
+
+    #[test]
+    fn global_theme_is_used_without_override() {
+        let global = ThemeData::dark();
+        let view = TextView::new("hello").variant(TextVariant::HeadlineSmall);
+
+        assert_eq!(
+            view.resolve_style_with(Some(&global)),
+            global.text_style(TextVariant::HeadlineSmall)
+        );
+    }
+
+    #[test]
+    fn default_text_theme_is_fallback_without_global() {
+        let view = TextView::new("hello").variant(TextVariant::BodySmall);
+
+        assert_eq!(
+            view.resolve_style_with(None),
+            TextTheme::default().style(TextVariant::BodySmall)
+        );
     }
 }

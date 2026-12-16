@@ -39,6 +39,36 @@ impl TextStyle {
             color,
         }
     }
+
+    /// Returns a copy of this style with a different font size.
+    pub fn with_font_size(mut self, font_size: f32) -> Self {
+        self.font_size = font_size;
+        self
+    }
+
+    /// Returns a copy of this style with a different font weight.
+    pub fn with_font_weight(mut self, font_weight: FontWeight) -> Self {
+        self.font_weight = font_weight;
+        self
+    }
+
+    /// Returns a copy of this style with a different line height.
+    pub fn with_line_height(mut self, line_height: f32) -> Self {
+        self.line_height = line_height;
+        self
+    }
+
+    /// Returns a copy of this style with a different letter spacing.
+    pub fn with_letter_spacing(mut self, letter_spacing: f32) -> Self {
+        self.letter_spacing = letter_spacing;
+        self
+    }
+
+    /// Returns a copy of this style with a different color.
+    pub fn with_color(mut self, color: Color) -> Self {
+        self.color = color;
+        self
+    }
 }
 
 /// A role in the [`TextTheme`] type scale.
@@ -134,6 +164,44 @@ impl TextTheme {
         }
     }
 
+    /// Returns a copy of this typography scale with one role replaced.
+    ///
+    /// All other styles are kept unchanged, making this the typography
+    /// equivalent of a `copyWith` call:
+    ///
+    /// ```
+    /// use eloui_theme::{TextTheme, TextVariant};
+    ///
+    /// let base = TextTheme::default();
+    /// let custom = base.clone().with_style(
+    ///     TextVariant::BodyMedium,
+    ///     base.body_medium.with_font_size(18.0),
+    /// );
+    /// assert_eq!(custom.body_medium.font_size, 18.0);
+    /// assert_eq!(custom.headline_large, base.headline_large);
+    /// ```
+    pub fn with_style(mut self, variant: TextVariant, style: TextStyle) -> Self {
+        let slot = match variant {
+            TextVariant::DisplayLarge => &mut self.display_large,
+            TextVariant::DisplayMedium => &mut self.display_medium,
+            TextVariant::DisplaySmall => &mut self.display_small,
+            TextVariant::HeadlineLarge => &mut self.headline_large,
+            TextVariant::HeadlineMedium => &mut self.headline_medium,
+            TextVariant::HeadlineSmall => &mut self.headline_small,
+            TextVariant::TitleLarge => &mut self.title_large,
+            TextVariant::TitleMedium => &mut self.title_medium,
+            TextVariant::TitleSmall => &mut self.title_small,
+            TextVariant::BodyLarge => &mut self.body_large,
+            TextVariant::BodyMedium => &mut self.body_medium,
+            TextVariant::BodySmall => &mut self.body_small,
+            TextVariant::LabelLarge => &mut self.label_large,
+            TextVariant::LabelMedium => &mut self.label_medium,
+            TextVariant::LabelSmall => &mut self.label_small,
+        };
+        *slot = style;
+        self
+    }
+
     /// Derives a text theme from a color scheme.
     ///
     /// Sizes and line heights follow a Material-3-inspired scale, but the
@@ -190,5 +258,40 @@ mod tests {
         let theme = TextTheme::default();
         assert_eq!(theme.style(TextVariant::BodyMedium), theme.body_medium);
         assert_eq!(theme.style(TextVariant::DisplayLarge), theme.display_large);
+    }
+
+    #[test]
+    fn style_with_methods_replace_only_the_selected_field() {
+        let base = TextStyle::new(14.0, FontWeight::NORMAL, 20.0, 0.25, Color::WHITE);
+        let color = Color::from_rgb8(10, 20, 30);
+        let updated = base
+            .with_font_size(18.0)
+            .with_font_weight(FontWeight::BOLD)
+            .with_line_height(26.0)
+            .with_letter_spacing(0.5)
+            .with_color(color);
+
+        assert_eq!(updated.font_size, 18.0);
+        assert_eq!(updated.font_weight, FontWeight::BOLD);
+        assert_eq!(updated.line_height, 26.0);
+        assert_eq!(updated.letter_spacing, 0.5);
+        assert_eq!(updated.color, color);
+        assert_eq!(base.font_size, 14.0);
+        assert_eq!(base.font_weight, FontWeight::NORMAL);
+        assert_eq!(base.color, Color::WHITE);
+    }
+
+    #[test]
+    fn with_style_replaces_only_one_variant() {
+        let base = TextTheme::default();
+        let replacement = base.style(TextVariant::TitleLarge).with_font_size(30.0);
+
+        let updated = base
+            .clone()
+            .with_style(TextVariant::TitleLarge, replacement);
+
+        assert_eq!(updated.title_large, replacement);
+        assert_eq!(updated.body_medium, base.body_medium);
+        assert_eq!(updated.label_small, base.label_small);
     }
 }

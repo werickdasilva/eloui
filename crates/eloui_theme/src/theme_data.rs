@@ -115,6 +115,27 @@ impl ThemeData {
         self
     }
 
+    /// Returns a copy of this theme with one typography role replaced.
+    ///
+    /// All other tokens are kept unchanged:
+    ///
+    /// ```
+    /// use eloui_theme::{TextVariant, ThemeData};
+    ///
+    /// let base = ThemeData::dark();
+    /// let body = base.text_style(TextVariant::BodyMedium).with_font_size(18.0);
+    /// let custom = base.clone().with_text_style(TextVariant::BodyMedium, body);
+    /// assert_eq!(custom.text_style(TextVariant::BodyMedium), body);
+    /// assert_eq!(
+    ///     custom.text_style(TextVariant::HeadlineLarge),
+    ///     base.text_style(TextVariant::HeadlineLarge),
+    /// );
+    /// ```
+    pub fn with_text_style(mut self, variant: TextVariant, style: TextStyle) -> Self {
+        self.text_theme = self.text_theme.with_style(variant, style);
+        self
+    }
+
     /// Replaces the spacing scale.
     pub fn with_spacing(mut self, spacing: Spacing) -> Self {
         self.spacing = spacing;
@@ -252,6 +273,24 @@ mod tests {
         assert_ne!(a, c);
         assert_eq!(a.extension::<TestTheme>(), Some(&first));
         assert_eq!(a.component::<TestTheme>(), first);
+    }
+
+    #[test]
+    fn with_text_style_replaces_only_one_role() {
+        let base = ThemeData::dark();
+        let body = base
+            .text_style(TextVariant::BodyMedium)
+            .with_font_size(20.0)
+            .with_font_weight(xilem::FontWeight::BOLD);
+        let custom = base.clone().with_text_style(TextVariant::BodyMedium, body);
+
+        assert_eq!(custom.text_style(TextVariant::BodyMedium), body);
+        assert_eq!(
+            custom.text_style(TextVariant::HeadlineLarge),
+            base.text_style(TextVariant::HeadlineLarge)
+        );
+        assert_eq!(custom.color_scheme(), base.color_scheme());
+        assert_eq!(custom.spacing(), base.spacing());
     }
 
     #[test]

@@ -6,12 +6,12 @@
 //! cargo run -p eloui --example theme
 //! ```
 
-use eloui::theme::{TextVariant, ThemeData, ThemeStore};
+use eloui::theme::{FontWeight, TextVariant, ThemeData, ThemeStore, palette};
 use eloui::view::text;
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
-use xilem::view::{CrossAxisAlignment, button, flex_col};
+use xilem::view::{CrossAxisAlignment, button, flex_col, portal};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
 
@@ -65,6 +65,26 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         "Switch to dark theme"
     };
 
+    let custom_text_theme = theme.text_theme().clone().with_style(
+        TextVariant::BodyMedium,
+        theme
+            .text_style(TextVariant::BodyMedium)
+            .with_font_size(20.0)
+            .with_font_weight(FontWeight::BOLD)
+            .with_line_height(28.0)
+            .with_letter_spacing(0.5)
+            .with_color(palette::PURPLE_600),
+    );
+    let custom_text_style = theme
+        .text_style(TextVariant::BodyMedium)
+        .with_font_size(18.0)
+        .with_font_weight(FontWeight::NORMAL)
+        .with_line_height(26.0)
+        .with_letter_spacing(0.25)
+        .with_color(palette::BLUE_600);
+    let default_letter_spacing = theme.text_style(TextVariant::BodyLarge);
+    let wide_letter_spacing = default_letter_spacing.with_letter_spacing(6.0);
+
     let content = flex_col((
         text("eloui_theme")
             .variant(TextVariant::DisplaySmall)
@@ -93,13 +113,28 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
             .variant(TextVariant::TitleMedium)
             .color(scheme.primary),
         text(LONG_TEXT).variant(TextVariant::BodyMedium),
+        text("Per-instance theme override")
+            .variant(TextVariant::TitleMedium)
+            .color(scheme.primary),
+        text("A TextTheme passed to .theme(...) replaces the type scale for this text.")
+            .theme(custom_text_theme),
+        text("A TextStyle passed to .theme(...) bypasses the type-scale variant completely.")
+            .theme(custom_text_style),
+        text("Letter spacing only")
+            .variant(TextVariant::TitleMedium)
+            .color(scheme.primary),
+        text("ABCDEFGHIJKLMNOPQRSTUVWXYZ").theme(default_letter_spacing),
+        text("ABCDEFGHIJKLMNOPQRSTUVWXYZ").theme(wide_letter_spacing),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Stretch)
     .gap(Length::px(spacing.md))
     .padding(Length::px(spacing.xl))
     .background_color(scheme.surface);
 
-    xilem::core::provides(|state: &mut AppState| state.theme.clone(), content)
+    xilem::core::provides(
+        |state: &mut AppState| state.theme.clone(),
+        portal(content).constrain_horizontal(true).must_fill(true),
+    )
 }
 
 fn main() -> Result<(), EventLoopError> {

@@ -50,6 +50,47 @@ Because the `ThemeStore` in the environment is stable, the next rebuild
 observes the new theme. This works around the Xilem 0.5 limitation where
 `provides` does not re-run its initializer on rebuild.
 
+## Overriding individual tokens (`copyWith` style)
+
+Rust has no optional named parameters, so the `copyWith` pattern is expressed
+with chainable `with_*` methods that consume and return a modified copy.
+
+`TextStyle` can change any individual field without rebuilding the whole style:
+
+```rust
+use eloui_theme::{FontWeight, TextVariant, ThemeData, palette};
+
+let theme = ThemeData::dark();
+let body = theme
+    .text_style(TextVariant::BodyMedium)
+    .with_font_size(18.0)
+    .with_font_weight(FontWeight::BOLD)
+    .with_line_height(26.0)
+    .with_letter_spacing(0.5)
+    .with_color(palette::PURPLE_600);
+```
+
+`TextTheme::with_style` replaces one role and keeps the rest of the type scale,
+while `ThemeData::with_text_style` does the same on a theme snapshot:
+
+```rust
+let custom_theme = theme
+    .clone()
+    .with_text_style(TextVariant::BodyMedium, body);
+```
+
+Structs with public fields can also use Rust's struct update syntax directly:
+
+```rust
+use eloui_theme::ColorScheme;
+
+let scheme = ColorScheme {
+    primary: palette::PURPLE_600,
+    ..theme.color_scheme().clone()
+};
+let themed = theme.with_color_scheme(scheme);
+```
+
 ## Creating a component theme
 
 Component themes live next to their widget or in an extension crate. Implement
