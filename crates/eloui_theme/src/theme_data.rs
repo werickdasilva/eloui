@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 
 use crate::{
-    Brightness, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle, TextTheme,
-    TextVariant, ThemeExtension,
+    Brightness, ColorRole, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle,
+    TextTheme, TextVariant, ThemeExtension,
 };
 
 /// The app-wide theme snapshot.
@@ -63,6 +63,11 @@ impl ThemeData {
         &self.color_scheme
     }
 
+    /// Returns the color assigned to a semantic role in the active scheme.
+    pub fn color(&self, role: ColorRole) -> xilem::Color {
+        self.color_scheme.color(role)
+    }
+
     /// Returns the typography scale.
     pub fn text_theme(&self) -> &TextTheme {
         &self.text_theme
@@ -106,6 +111,19 @@ impl ThemeData {
         self.text_theme = TextTheme::from_color_scheme(&color_scheme);
         self.focus_ring = FocusRing::from_color_scheme(&color_scheme);
         self.color_scheme = color_scheme;
+        self
+    }
+
+    /// Replaces one semantic color role and re-derives dependent tokens.
+    ///
+    /// This is a convenience wrapper around
+    /// [`ColorScheme::with_color`] and [`with_color_scheme`](Self::with_color_scheme).
+    /// Paired roles such as `on_*` and `*_container` are not changed
+    /// automatically; set them individually when needed.
+    pub fn with_color(mut self, role: ColorRole, color: xilem::Color) -> Self {
+        self.color_scheme = self.color_scheme.with_color(role, color);
+        self.text_theme = TextTheme::from_color_scheme(&self.color_scheme);
+        self.focus_ring = FocusRing::from_color_scheme(&self.color_scheme);
         self
     }
 
@@ -254,6 +272,27 @@ mod tests {
         assert_eq!(theme.color_scheme(), &dark);
         assert_eq!(theme.text_theme(), &TextTheme::from_color_scheme(&dark));
         assert_eq!(theme.focus_ring(), &FocusRing::from_color_scheme(&dark));
+    }
+
+    #[test]
+    fn with_color_replaces_only_one_role_and_rederives_dependents() {
+        let base = ThemeData::light();
+        let custom = base
+            .clone()
+            .with_color(ColorRole::Secondary, crate::palette::PURPLE_600);
+
+        assert_eq!(
+            custom.color(ColorRole::Secondary),
+            crate::palette::PURPLE_600
+        );
+        assert_eq!(
+            custom.color(ColorRole::Primary),
+            base.color(ColorRole::Primary)
+        );
+        assert_eq!(
+            custom.text_style(TextVariant::BodyMedium).color,
+            custom.color(ColorRole::OnSurface)
+        );
     }
 
     #[test]

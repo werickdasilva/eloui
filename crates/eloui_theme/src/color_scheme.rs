@@ -128,6 +128,143 @@ pub struct ColorScheme {
     pub inverse_primary: Color,
 }
 
+macro_rules! define_color_roles {
+    ($(
+        $(#[$doc:meta])*
+        $variant:ident => $field:ident,
+    )+) => {
+        /// A semantic color role in a [`ColorScheme`].
+        ///
+        /// Roles mirror the tokens used by theme systems such as Material 3
+        /// and daisyUI: a base role (`Primary`), its foreground
+        /// (`OnPrimary`), and container variants (`PrimaryContainer`).
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum ColorRole {
+            $(
+                $(#[$doc])*
+                $variant,
+            )+
+        }
+
+        impl ColorScheme {
+            /// Returns the color assigned to `role`.
+            pub fn color(&self, role: ColorRole) -> Color {
+                match role {
+                    $(ColorRole::$variant => self.$field,)+
+                }
+            }
+
+            fn color_mut(&mut self, role: ColorRole) -> &mut Color {
+                match role {
+                    $(ColorRole::$variant => &mut self.$field,)+
+                }
+            }
+        }
+    };
+}
+
+define_color_roles! {
+    /// Main accent color used for primary actions.
+    Primary => primary,
+    /// Content drawn on top of [`ColorRole::Primary`].
+    OnPrimary => on_primary,
+    /// A softer container color for primary content.
+    PrimaryContainer => primary_container,
+    /// Content drawn on top of [`ColorRole::PrimaryContainer`].
+    OnPrimaryContainer => on_primary_container,
+    /// Secondary accent color for less prominent actions.
+    Secondary => secondary,
+    /// Content drawn on top of [`ColorRole::Secondary`].
+    OnSecondary => on_secondary,
+    /// A softer container color for secondary content.
+    SecondaryContainer => secondary_container,
+    /// Content drawn on top of [`ColorRole::SecondaryContainer`].
+    OnSecondaryContainer => on_secondary_container,
+    /// Contrasting accent color.
+    Tertiary => tertiary,
+    /// Content drawn on top of [`ColorRole::Tertiary`].
+    OnTertiary => on_tertiary,
+    /// A softer container color for tertiary content.
+    TertiaryContainer => tertiary_container,
+    /// Content drawn on top of [`ColorRole::TertiaryContainer`].
+    OnTertiaryContainer => on_tertiary_container,
+    /// Color used for successful states and actions.
+    Success => success,
+    /// Content drawn on top of [`ColorRole::Success`].
+    OnSuccess => on_success,
+    /// A softer container color for success content.
+    SuccessContainer => success_container,
+    /// Content drawn on top of [`ColorRole::SuccessContainer`].
+    OnSuccessContainer => on_success_container,
+    /// Color used for warning states and actions.
+    Warning => warning,
+    /// Content drawn on top of [`ColorRole::Warning`].
+    OnWarning => on_warning,
+    /// A softer container color for warning content.
+    WarningContainer => warning_container,
+    /// Content drawn on top of [`ColorRole::WarningContainer`].
+    OnWarningContainer => on_warning_container,
+    /// Color used for errors and destructive actions.
+    Error => error,
+    /// Content drawn on top of [`ColorRole::Error`].
+    OnError => on_error,
+    /// A softer container color for error content.
+    ErrorContainer => error_container,
+    /// Content drawn on top of [`ColorRole::ErrorContainer`].
+    OnErrorContainer => on_error_container,
+    /// Default background color of screens and large areas.
+    Surface => surface,
+    /// Default content color on [`ColorRole::Surface`].
+    OnSurface => on_surface,
+    /// Alternate surface color for filled areas.
+    SurfaceVariant => surface_variant,
+    /// Content drawn on top of [`ColorRole::SurfaceVariant`].
+    OnSurfaceVariant => on_surface_variant,
+    /// Lowest-emphasis surface container.
+    SurfaceContainerLowest => surface_container_lowest,
+    /// Low-emphasis surface container.
+    SurfaceContainerLow => surface_container_low,
+    /// Medium-emphasis surface container.
+    SurfaceContainer => surface_container,
+    /// High-emphasis surface container.
+    SurfaceContainerHigh => surface_container_high,
+    /// Highest-emphasis surface container.
+    SurfaceContainerHighest => surface_container_highest,
+    /// Color used for borders and dividers.
+    Outline => outline,
+    /// Subtler border and divider color.
+    OutlineVariant => outline_variant,
+    /// Drop shadow color.
+    Shadow => shadow,
+    /// Modal scrim color.
+    Scrim => scrim,
+    /// Inverted surface color, useful for snackbars and tooltips.
+    InverseSurface => inverse_surface,
+    /// Content drawn on top of [`ColorRole::InverseSurface`].
+    InverseOnSurface => inverse_on_surface,
+    /// Primary color used on an inverse surface.
+    InversePrimary => inverse_primary,
+}
+
+impl ColorScheme {
+    /// Returns a copy of this scheme with one semantic color role replaced.
+    ///
+    /// This is the color-scheme equivalent of a `copyWith` call. Other roles,
+    /// including paired `on_*` or `*_container` roles, are left unchanged.
+    ///
+    /// ```
+    /// use eloui_theme::{ColorRole, ColorScheme, palette};
+    ///
+    /// let scheme =
+    ///     ColorScheme::default().with_color(ColorRole::Primary, palette::PURPLE_600);
+    /// assert_eq!(scheme.color(ColorRole::Primary), palette::PURPLE_600);
+    /// ```
+    pub fn with_color(mut self, role: ColorRole, color: Color) -> Self {
+        *self.color_mut(role) = color;
+        self
+    }
+}
+
 impl ColorScheme {
     /// Creates the default light color scheme.
     pub fn light() -> Self {
@@ -280,5 +417,35 @@ mod tests {
         assert!(luminance(scheme.surface) < 0.3);
         assert!(luminance(scheme.on_surface) > 0.7);
         assert!(scheme.is_dark());
+    }
+
+    #[test]
+    fn color_role_reads_the_matching_field() {
+        let scheme = ColorScheme::dark();
+        assert_eq!(scheme.color(ColorRole::Primary), scheme.primary);
+        assert_eq!(scheme.color(ColorRole::Secondary), scheme.secondary);
+        assert_eq!(
+            scheme.color(ColorRole::OnErrorContainer),
+            scheme.on_error_container
+        );
+        assert_eq!(
+            scheme.color(ColorRole::InversePrimary),
+            scheme.inverse_primary
+        );
+    }
+
+    #[test]
+    fn with_color_replaces_only_one_role() {
+        let base = ColorScheme::default();
+        let custom = base
+            .clone()
+            .with_color(ColorRole::Secondary, crate::palette::PURPLE_600);
+
+        assert_eq!(
+            custom.color(ColorRole::Secondary),
+            crate::palette::PURPLE_600
+        );
+        assert_eq!(custom.color(ColorRole::Primary), base.primary);
+        assert_eq!(custom.color(ColorRole::OnSecondary), base.on_secondary);
     }
 }

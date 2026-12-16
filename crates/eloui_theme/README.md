@@ -5,7 +5,9 @@ Theme foundation for the `eloui` ecosystem.
 This crate contains the design tokens and the extension protocol shared by all
 widgets, whether they live in `eloui` or in third-party crates:
 
-- `ColorScheme`: semantic color roles.
+- `ColorScheme` and `ColorRole`: semantic color roles such as `primary`,
+  `secondary`, `success`, `warning`, `error`, and their `on_*` and
+  `*_container` variants.
 - `TextTheme`: typography scale with colors derived from `ColorScheme`.
 - `Spacing` and `Radius`: global metric scales.
 - `FocusRing`: keyboard focus ring token.
@@ -89,6 +91,42 @@ let scheme = ColorScheme {
     ..theme.color_scheme().clone()
 };
 let themed = theme.with_color_scheme(scheme);
+```
+
+## Semantic colors
+
+`ColorScheme` exposes CSS/daisyUI-style roles such as `primary`, `secondary`,
+`tertiary`, `success`, `warning`, and `error`, together with their foreground
+(`on_*`) and container (`*_container`) variants. Components should consume
+roles through the theme rather than raw palette constants:
+
+```rust
+use eloui_theme::{ColorRole, ThemeData};
+
+let theme = ThemeData::dark();
+let background = theme.color(ColorRole::Primary);
+let foreground = theme.color(ColorRole::OnPrimary);
+```
+
+To replace one role, use `ColorRole` with `with_color`. This is the
+`ColorScheme` equivalent of a `copyWith` call and leaves the other roles
+untouched:
+
+```rust
+use eloui_theme::{ColorRole, ThemeData, palette};
+
+let themed = ThemeData::dark().with_color(ColorRole::Primary, palette::PURPLE_600);
+```
+
+At the widget level, `TextView::color_role(...)` resolves a role from the
+active `ThemeData` and falls back to `ColorScheme::default()` when no theme is
+provided:
+
+```rust
+use eloui::{theme::ColorRole, view::text};
+
+let secondary = text("Secondary text").color_role(ColorRole::Secondary);
+let error = text("Something went wrong").color_role(ColorRole::Error);
 ```
 
 ## Creating a component theme

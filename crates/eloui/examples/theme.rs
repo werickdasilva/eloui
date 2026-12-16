@@ -6,12 +6,14 @@
 //! cargo run -p eloui --example theme
 //! ```
 
-use eloui::theme::{FontWeight, TextVariant, ThemeData, ThemeStore, palette};
+use eloui::theme::{
+    ColorRole, ColorScheme, FontWeight, TextVariant, ThemeData, ThemeStore, palette,
+};
 use eloui::view::text;
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
-use xilem::view::{CrossAxisAlignment, button, flex_col, portal};
+use xilem::view::{CrossAxisAlignment, button, flex_col, flex_row, portal, sized_box};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
 
@@ -53,12 +55,109 @@ fn type_scale(gap: Length) -> impl WidgetView<AppState> + use<> {
     .gap(gap)
 }
 
+fn color_swatch(
+    label: &'static str,
+    scheme: &ColorScheme,
+    background: ColorRole,
+    foreground: ColorRole,
+) -> impl WidgetView<AppState> + use<> {
+    sized_box(
+        text(label)
+            .variant(TextVariant::LabelLarge)
+            .color_role(foreground),
+    )
+    .background_color(scheme.color(background))
+    .padding(Length::px(12.0))
+}
+
+fn color_system_section(scheme: &ColorScheme) -> impl WidgetView<AppState> + use<> {
+    flex_col((
+        text("Color system")
+            .variant(TextVariant::TitleMedium)
+            .color_role(ColorRole::Primary),
+        text("Semantic roles from ColorScheme, like CSS or daisyUI theme colors.")
+            .variant(TextVariant::BodyMedium),
+        flex_col((
+            flex_row((
+                color_swatch("Primary", scheme, ColorRole::Primary, ColorRole::OnPrimary),
+                color_swatch(
+                    "Secondary",
+                    scheme,
+                    ColorRole::Secondary,
+                    ColorRole::OnSecondary,
+                ),
+                color_swatch(
+                    "Tertiary",
+                    scheme,
+                    ColorRole::Tertiary,
+                    ColorRole::OnTertiary,
+                ),
+            ))
+            .gap(Length::px(8.0)),
+            flex_row((
+                color_swatch("Success", scheme, ColorRole::Success, ColorRole::OnSuccess),
+                color_swatch("Warning", scheme, ColorRole::Warning, ColorRole::OnWarning),
+                color_swatch("Error", scheme, ColorRole::Error, ColorRole::OnError),
+            ))
+            .gap(Length::px(8.0)),
+            flex_row((
+                color_swatch(
+                    "Primary container",
+                    scheme,
+                    ColorRole::PrimaryContainer,
+                    ColorRole::OnPrimaryContainer,
+                ),
+                color_swatch(
+                    "Secondary container",
+                    scheme,
+                    ColorRole::SecondaryContainer,
+                    ColorRole::OnSecondaryContainer,
+                ),
+                color_swatch(
+                    "Error container",
+                    scheme,
+                    ColorRole::ErrorContainer,
+                    ColorRole::OnErrorContainer,
+                ),
+            ))
+            .gap(Length::px(8.0)),
+        ))
+        .gap(Length::px(8.0)),
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Start)
+    .gap(Length::px(8.0))
+}
+
+fn header(
+    theme: &ThemeData,
+    is_dark: bool,
+    toggle_label: &'static str,
+) -> impl WidgetView<AppState> + use<> {
+    let theme_name = if is_dark { "dark" } else { "light" };
+    flex_col((
+        text("eloui_theme")
+            .variant(TextVariant::DisplaySmall)
+            .color_role(ColorRole::Primary),
+        text("TextView resolves its style from the ThemeData provided by ThemeStore.")
+            .variant(TextVariant::BodyLarge),
+        text(format!("Active theme: {theme_name}")).variant(TextVariant::LabelMedium),
+        button(
+            text(toggle_label)
+                .variant(TextVariant::LabelLarge)
+                .color_role(ColorRole::OnPrimary),
+            toggle_theme,
+        )
+        .background_color(theme.color(ColorRole::Primary)),
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Stretch)
+    .gap(Length::px(8.0))
+}
+
 fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
     let theme = state.theme.current();
     let scheme = theme.color_scheme();
     let spacing = *theme.spacing();
     let is_dark = theme.is_dark();
-    let theme_name = if is_dark { "dark" } else { "light" };
     let toggle_label = if is_dark {
         "Switch to light theme"
     } else {
@@ -81,55 +180,44 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         .with_font_weight(FontWeight::NORMAL)
         .with_line_height(26.0)
         .with_letter_spacing(0.25)
-        .with_color(palette::BLUE_600);
+        .with_color(theme.color(ColorRole::Tertiary));
     let default_letter_spacing = theme.text_style(TextVariant::BodyLarge);
     let wide_letter_spacing = default_letter_spacing.with_letter_spacing(6.0);
 
     let content = flex_col((
-        text("eloui_theme")
-            .variant(TextVariant::DisplaySmall)
-            .color(scheme.primary),
-        text("TextView resolves its style from the ThemeData provided by ThemeStore.")
-            .variant(TextVariant::BodyLarge),
-        text(format!("Active theme: {theme_name}")).variant(TextVariant::LabelMedium),
-        button(
-            text(toggle_label)
-                .variant(TextVariant::LabelLarge)
-                .color(scheme.on_primary),
-            toggle_theme,
-        )
-        .background_color(scheme.primary),
+        header(&theme, is_dark, toggle_label),
+        color_system_section(scheme),
         text("Type scale")
             .variant(TextVariant::TitleMedium)
-            .color(scheme.primary),
+            .color_role(ColorRole::Primary),
         type_scale(Length::px(spacing.xs)),
         text("Color override")
             .variant(TextVariant::TitleMedium)
-            .color(scheme.primary),
+            .color_role(ColorRole::Secondary),
         text("This text overrides the theme color with the error role.")
             .variant(TextVariant::BodyMedium)
-            .color(scheme.error),
+            .color_role(ColorRole::Error),
         text("Wrapping")
             .variant(TextVariant::TitleMedium)
-            .color(scheme.primary),
+            .color_role(ColorRole::Primary),
         text(LONG_TEXT).variant(TextVariant::BodyMedium),
         text("Per-instance theme override")
             .variant(TextVariant::TitleMedium)
-            .color(scheme.primary),
+            .color_role(ColorRole::Primary),
         text("A TextTheme passed to .theme(...) replaces the type scale for this text.")
             .theme(custom_text_theme),
         text("A TextStyle passed to .theme(...) bypasses the type-scale variant completely.")
             .theme(custom_text_style),
         text("Letter spacing only")
             .variant(TextVariant::TitleMedium)
-            .color(scheme.primary),
+            .color_role(ColorRole::Primary),
         text("ABCDEFGHIJKLMNOPQRSTUVWXYZ").theme(default_letter_spacing),
         text("ABCDEFGHIJKLMNOPQRSTUVWXYZ").theme(wide_letter_spacing),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Stretch)
     .gap(Length::px(spacing.md))
     .padding(Length::px(spacing.xl))
-    .background_color(scheme.surface);
+    .background_color(theme.color(ColorRole::Surface));
 
     xilem::core::provides(
         |state: &mut AppState| state.theme.clone(),
@@ -139,7 +227,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
 
 fn main() -> Result<(), EventLoopError> {
     let theme = ThemeStore::new(ThemeData::light());
-    let base_color = theme.current().color_scheme().surface;
+    let base_color = theme.current().color(ColorRole::Surface);
 
     let app = Xilem::new_simple(
         AppState { theme },

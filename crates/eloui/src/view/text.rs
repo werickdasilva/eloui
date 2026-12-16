@@ -1,4 +1,6 @@
-use crate::theme::{Color, TextStyle, TextTheme, TextVariant, ThemeData, current_theme};
+use crate::theme::{
+    Color, ColorRole, ColorScheme, TextStyle, TextTheme, TextVariant, ThemeData, current_theme,
+};
 
 use xilem::{
     Pod, TextAlign, ViewCtx,
@@ -46,6 +48,12 @@ impl From<TextStyle> for TextViewTheme {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ColorOverride {
+    Fixed(Color),
+    Role(ColorRole),
+}
+
 /// A text view styled by the active `ThemeData`.
 ///
 /// The resolved [`TextStyle`] is stored in the view state and compared in
@@ -57,7 +65,7 @@ impl From<TextStyle> for TextViewTheme {
 pub struct TextView {
     text: ArcStr,
     variant: TextVariant,
-    color: Option<Color>,
+    color: Option<ColorOverride>,
     theme: Option<TextViewTheme>,
     text_alignment: TextAlign,
 }
@@ -96,7 +104,18 @@ impl TextView {
 
     /// Overrides the color derived from the active theme.
     pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(color);
+        self.color = Some(ColorOverride::Fixed(color));
+        self
+    }
+
+    /// Overrides the text color with a semantic role from the active
+    /// [`ColorScheme`].
+    ///
+    /// For example, `ColorRole::Primary`, `ColorRole::Secondary`, or
+    /// `ColorRole::Error`. When no theme is provided, the default
+    /// [`ColorScheme`] is used.
+    pub fn color_role(mut self, role: ColorRole) -> Self {
+        self.color = Some(ColorOverride::Role(role));
         self
     }
 
@@ -121,7 +140,12 @@ impl TextView {
         };
 
         if let Some(color) = self.color {
-            style.color = color;
+            style.color = match color {
+                ColorOverride::Fixed(color) => color,
+                ColorOverride::Role(role) => global_theme
+                    .map(|theme| theme.color(role))
+                    .unwrap_or_else(|| ColorScheme::default().color(role)),
+            };
         }
 
         style
@@ -241,6 +265,27 @@ mod tests {
         let style = view.resolve_style_with(None);
         assert_eq!(style.color, override_color);
         assert_eq!(style.font_size, custom_style().font_size);
+    }
+
+    #[test]
+    fn color_role_uses_active_color_scheme() {
+        let global = ThemeData::dark();
+        let view = TextView::new("hello").color_role(ColorRole::Secondary);
+
+        assert_eq!(
+            view.resolve_style_with(Some(&global)).color,
+            global.color(ColorRole::Secondary)
+        );
+    }
+
+    #[test]
+    fn color_role_falls_back_to_default_scheme() {
+        let view = TextView::new("hello").color_role(ColorRole::Primary);
+
+        assert_eq!(
+            view.resolve_style_with(None).color,
+            ColorScheme::default().color(ColorRole::Primary)
+        );
     }
 
     #[test]

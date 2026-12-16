@@ -4,7 +4,8 @@
 //! third-party extension should share:
 //!
 //! - [`ColorScheme`]: semantic color roles, independent from any single
-//!   design language.
+//!   design language. Individual roles can be read and replaced through
+//!   [`ColorRole`].
 //! - [`TextTheme`]: typography tokens with a role-based type scale.
 //! - [`Spacing`] and [`Radius`]: global metric scales.
 //! - [`FocusRing`]: the visual style of keyboard focus.
@@ -106,7 +107,7 @@ pub mod store;
 pub mod text_theme;
 pub mod theme_data;
 
-pub use color_scheme::{Brightness, ColorScheme};
+pub use color_scheme::{Brightness, ColorRole, ColorScheme};
 pub use extension::{ComponentTheme, ThemeExtension};
 pub use focus_ring::FocusRing;
 pub use metrics::{Radius, Spacing};
