@@ -1,2 +1,2 @@
 mod text;
-pub use text::TextView;
+pub use text::{TextView, text};
