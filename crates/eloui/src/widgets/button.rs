@@ -170,7 +170,7 @@ impl Button {
         this.ctx.get_mut(&mut this.widget.label)
     }
 
-    fn state_colors(
+    pub(crate) fn state_colors(
         is_disabled: bool,
         is_active: bool,
         is_hovered: bool,
