@@ -1,0 +1,10 @@
+[package]
+name = "eloui_theme"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Theme foundation for eloui: semantic color tokens, typography, metrics, and reactive theme storage."
+
+[dependencies]
+xilem.workspace = true
