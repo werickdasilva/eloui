@@ -1,0 +1,99 @@
+//! Themed divider demo.
+//!
+//! Run with:
+//!
+//! ```text
+//! cargo run -p eloui --example divider
+//! ```
+
+use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
+use eloui::view::{button, divider, divider_vertical, text};
+use xilem::dpi::LogicalSize;
+use xilem::masonry::layout::Length;
+use xilem::style::Style;
+use xilem::view::{CrossAxisAlignment, flex_col, flex_row, portal};
+use xilem::winit::error::EventLoopError;
+use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
+
+struct AppState {
+    theme: ThemeStore,
+}
+
+fn toggle_theme(state: &mut AppState) {
+    let is_dark = state.theme.current().is_dark();
+    state.theme.set(if is_dark {
+        ThemeData::light()
+    } else {
+        ThemeData::dark()
+    });
+}
+
+fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
+    let theme = state.theme.current();
+    let spacing = *theme.spacing();
+    let is_dark = theme.is_dark();
+    let toggle_label = if is_dark {
+        "Switch to light theme"
+    } else {
+        "Switch to dark theme"
+    };
+
+    let left_column = flex_col((
+        text("Left column").variant(TextVariant::TitleMedium),
+        text("Content separated by a vertical divider.").variant(TextVariant::BodyMedium),
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Start)
+    .gap(Length::px(spacing.xs));
+
+    let right_column = flex_col((
+        text("Right column").variant(TextVariant::TitleMedium),
+        text("The vertical divider stretches with the row.").variant(TextVariant::BodyMedium),
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Start)
+    .gap(Length::px(spacing.xs));
+
+    let columns = flex_row((left_column, divider_vertical(), right_column))
+        .cross_axis_alignment(CrossAxisAlignment::Stretch)
+        .gap(Length::px(spacing.md));
+
+    let content = flex_col((
+        text("eloui Divider")
+            .variant(TextVariant::DisplaySmall)
+            .color_role(ColorRole::Primary),
+        text("Themed horizontal and vertical dividers using the outline_variant role.")
+            .variant(TextVariant::BodyLarge),
+        button(toggle_label).on_press(toggle_theme).primary(),
+        text("Section one").variant(TextVariant::TitleMedium),
+        text("Content above the horizontal divider.").variant(TextVariant::BodyMedium),
+        divider(),
+        text("Section two").variant(TextVariant::TitleMedium),
+        text("Content below the horizontal divider.").variant(TextVariant::BodyMedium),
+        divider(),
+        columns,
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Stretch)
+    .gap(Length::px(spacing.md))
+    .padding(Length::px(spacing.xl))
+    .background_color(theme.color(ColorRole::Surface));
+
+    xilem::core::provides(
+        |state: &mut AppState| state.theme.clone(),
+        portal(content).constrain_horizontal(true).must_fill(true),
+    )
+}
+
+fn main() -> Result<(), EventLoopError> {
+    let theme = ThemeStore::new(ThemeData::light());
+    let base_color = theme.current().color(ColorRole::Surface);
+
+    let app = Xilem::new_simple(
+        AppState { theme },
+        app_logic,
+        WindowOptions::new("eloui divider example")
+            .with_initial_inner_size(LogicalSize::new(720.0, 560.0)),
+    )
+    .with_default_base_color(base_color);
+
+    app.run_in(EventLoop::with_user_event())?;
+    Ok(())
+}
