@@ -3,6 +3,7 @@ mod checkbox;
 mod color;
 mod divider;
 mod radio;
+mod switch;
 mod text;
 mod text_input;
 
@@ -10,5 +11,6 @@ pub use button::{ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, Button
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
 pub use radio::{RadioTheme, RadioView, radio};
+pub use switch::{SwitchTheme, SwitchView, switch};
 pub use text::{TextView, TextViewTheme, text};
 pub use text_input::{TextInputTheme, TextInputView, text_input};
