@@ -1,0 +1,465 @@
+//! Low-level themed tag widget.
+
+use xilem::masonry::{
+    accesskit::{Action as AccessAction, Node, Role},
+    core::{
+        AccessCtx, AccessEvent, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
+        NewWidget, PaintCtx, PointerButton, PointerButtonEvent, PointerEvent, PropertiesMut,
+        PropertiesRef, QueryCtx, RegisterCtx, TextEvent, Update, UpdateCtx, Widget, WidgetMut,
+        WidgetPod,
+        keyboard::{Key, NamedKey},
+    },
+    imaging::Painter,
+    kurbo::{Axis, BezPath, Cap, Point, Rect, Size, Stroke},
+    layout::{LayoutSize, LenReq, Length, SizeDef},
+    properties::ContentColor,
+};
+
+use crate::{
+    theme::FocusRing,
+    widgets::{ButtonStateColors, StatefulButtonColors, paint_focus_ring},
+};
+
+/// The action emitted by a [`Tag`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TagAction {
+    /// The tag body was activated by pointer, keyboard, or accessibility.
+    Click,
+    /// The trailing close affordance was activated.
+    Close,
+}
+
+/// A compact interactive tag.
+///
+/// The higher-level [`TagView`](crate::view::TagView) creates this widget and
+/// supplies its label, state colors and metrics. The widget paints the tag
+/// itself and reserves a trailing close zone when it is closable.
+pub struct Tag {
+    content: WidgetPod<dyn Widget>,
+    selected: bool,
+    colors: StatefulButtonColors,
+    selected_colors: StatefulButtonColors,
+    corner_radius: Length,
+    border_width: Length,
+    close_zone: Length,
+    focus_ring: FocusRing,
+    disabled: bool,
+}
+
+impl Tag {
+    /// Creates a new tag with the provided content child.
+    pub fn new(
+        content: NewWidget<dyn Widget>,
+        colors: StatefulButtonColors,
+        selected_colors: StatefulButtonColors,
+    ) -> Self {
+        Self {
+            content: content.erased().to_pod(),
+            selected: false,
+            colors,
+            selected_colors,
+            corner_radius: Length::px(6.0),
+            border_width: Length::px(1.0),
+            close_zone: Length::ZERO,
+            focus_ring: FocusRing::default(),
+            disabled: false,
+        }
+    }
+
+    /// Sets whether the tag is selected.
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Sets the corner radius.
+    pub fn corner_radius(mut self, corner_radius: Length) -> Self {
+        self.corner_radius = corner_radius;
+        self
+    }
+
+    /// Sets the border width.
+    pub fn border_width(mut self, border_width: Length) -> Self {
+        self.border_width = border_width;
+        self
+    }
+
+    /// Sets the width reserved for the trailing close affordance.
+    ///
+    /// A zero width hides the affordance.
+    pub fn close_zone(mut self, close_zone: Length) -> Self {
+        self.close_zone = close_zone;
+        self
+    }
+
+    /// Sets the focus ring style.
+    pub fn focus_ring(mut self, focus_ring: FocusRing) -> Self {
+        self.focus_ring = focus_ring;
+        self
+    }
+
+    /// Sets whether the tag is disabled.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Updates the tag colors at runtime.
+    pub fn set_colors(
+        this: &mut WidgetMut<'_, Self>,
+        colors: StatefulButtonColors,
+        selected_colors: StatefulButtonColors,
+    ) {
+        if this.widget.colors == colors && this.widget.selected_colors == selected_colors {
+            return;
+        }
+        this.widget.colors = colors;
+        this.widget.selected_colors = selected_colors;
+        Self::sync_content_color(this);
+        this.ctx.request_pre_paint();
+    }
+
+    /// Updates the selected state at runtime.
+    pub fn set_selected(this: &mut WidgetMut<'_, Self>, selected: bool) {
+        if this.widget.selected == selected {
+            return;
+        }
+        this.widget.selected = selected;
+        Self::sync_content_color(this);
+        this.ctx.request_pre_paint();
+    }
+
+    /// Updates the disabled state at runtime.
+    pub fn set_disabled(this: &mut WidgetMut<'_, Self>, disabled: bool) {
+        if this.widget.disabled == disabled {
+            return;
+        }
+        this.widget.disabled = disabled;
+        Self::sync_content_color(this);
+        this.ctx.request_pre_paint();
+        this.ctx.request_cursor_icon_change();
+    }
+
+    /// Updates the layout metrics at runtime.
+    pub fn set_metrics(
+        this: &mut WidgetMut<'_, Self>,
+        corner_radius: Length,
+        border_width: Length,
+    ) {
+        let widget = &mut this.widget;
+        if widget.corner_radius == corner_radius && widget.border_width == border_width {
+            return;
+        }
+        widget.corner_radius = corner_radius;
+        widget.border_width = border_width;
+        this.ctx.request_layout();
+        this.ctx.request_pre_paint();
+    }
+
+    /// Updates the trailing close zone width at runtime.
+    pub fn set_close_zone(this: &mut WidgetMut<'_, Self>, close_zone: Length) {
+        if this.widget.close_zone == close_zone {
+            return;
+        }
+        this.widget.close_zone = close_zone;
+        this.ctx.request_layout();
+        this.ctx.request_pre_paint();
+    }
+
+    /// Updates the focus ring style at runtime.
+    pub fn set_focus_ring(this: &mut WidgetMut<'_, Self>, focus_ring: FocusRing) {
+        if this.widget.focus_ring == focus_ring {
+            return;
+        }
+        this.widget.focus_ring = focus_ring;
+        this.ctx.request_pre_paint();
+    }
+
+    /// Returns a mutable reference to the content child.
+    pub fn content_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, dyn Widget> {
+        this.ctx.get_mut(&mut this.widget.content)
+    }
+
+    fn state_colors(
+        &self,
+        is_disabled: bool,
+        is_active: bool,
+        is_hovered: bool,
+    ) -> ButtonStateColors {
+        let set = if self.selected {
+            self.selected_colors
+        } else {
+            self.colors
+        };
+        crate::widgets::Button::state_colors(is_disabled, is_active, is_hovered, set)
+    }
+
+    fn sync_content_color(this: &mut WidgetMut<'_, Self>) {
+        let color = this
+            .widget
+            .state_colors(
+                this.widget.disabled || this.ctx.is_disabled(),
+                this.ctx.is_active(),
+                this.ctx.is_hovered(),
+            )
+            .foreground;
+        this.ctx
+            .mutate_child_later(&mut this.widget.content, move |mut content| {
+                content.insert_prop(ContentColor::new(color));
+            });
+    }
+}
+
+impl Widget for Tag {
+    type Action = TagAction;
+
+    fn on_pointer_event(
+        &mut self,
+        ctx: &mut EventCtx<'_>,
+        _props: &mut PropertiesMut<'_>,
+        event: &PointerEvent,
+    ) {
+        if self.disabled || ctx.is_disabled() {
+            return;
+        }
+
+        match event {
+            PointerEvent::Down(PointerButtonEvent {
+                button: None | Some(PointerButton::Primary),
+                ..
+            }) => {
+                ctx.request_focus();
+                ctx.capture_pointer();
+            }
+            PointerEvent::Up(PointerButtonEvent {
+                button: None | Some(PointerButton::Primary),
+                state,
+                ..
+            }) if ctx.is_active() && ctx.is_hovered() => {
+                let x = ctx.local_position(state.position).x;
+                let right_edge = ctx.content_box().x1;
+                let action =
+                    if self.close_zone.get() > 0.0 && x > right_edge - self.close_zone.get() {
+                        TagAction::Close
+                    } else {
+                        TagAction::Click
+                    };
+                ctx.submit_action::<Self::Action>(action);
+            }
+            _ => {}
+        }
+    }
+
+    fn on_text_event(
+        &mut self,
+        ctx: &mut EventCtx<'_>,
+        _props: &mut PropertiesMut<'_>,
+        event: &TextEvent,
+    ) {
+        if self.disabled || ctx.is_disabled() || !ctx.is_focus_target() {
+            return;
+        }
+
+        if let TextEvent::Keyboard(key_event) = event
+            && key_event.state.is_up()
+            && (matches!(&key_event.key, Key::Character(c) if c == " ")
+                || key_event.key == Key::Named(NamedKey::Enter))
+        {
+            ctx.submit_action::<Self::Action>(TagAction::Click);
+        }
+    }
+
+    fn on_access_event(
+        &mut self,
+        ctx: &mut EventCtx<'_>,
+        _props: &mut PropertiesMut<'_>,
+        event: &AccessEvent,
+    ) {
+        if self.disabled || ctx.is_disabled() {
+            return;
+        }
+        if event.action == AccessAction::Click {
+            ctx.submit_action::<Self::Action>(TagAction::Click);
+        }
+    }
+
+    fn update(&mut self, ctx: &mut UpdateCtx<'_>, _props: &mut PropertiesMut<'_>, event: &Update) {
+        match event {
+            Update::HoveredChanged(_) | Update::ActiveChanged(_) | Update::DisabledChanged(_) => {
+                let color = self
+                    .state_colors(
+                        self.disabled || ctx.is_disabled(),
+                        ctx.is_active(),
+                        ctx.is_hovered(),
+                    )
+                    .foreground;
+                ctx.mutate_child_later(&mut self.content, move |mut content| {
+                    content.insert_prop(ContentColor::new(color));
+                });
+                ctx.request_pre_paint();
+            }
+            Update::FocusChanged(_) => ctx.request_pre_paint(),
+            _ => {}
+        }
+    }
+
+    fn register_children(&mut self, ctx: &mut RegisterCtx<'_>) {
+        ctx.register_child(&mut self.content);
+    }
+
+    fn measure(
+        &mut self,
+        ctx: &mut MeasureCtx<'_>,
+        _props: &PropertiesRef<'_>,
+        axis: Axis,
+        len_req: LenReq,
+        cross_length: Option<Length>,
+    ) -> Length {
+        let close_zone = self.close_zone;
+        let auto_length = len_req.reduce(close_zone).into();
+        let cross_length = if axis == Axis::Vertical {
+            cross_length.map(|length| length.saturating_sub(close_zone))
+        } else {
+            cross_length
+        };
+        let context_size = LayoutSize::maybe(axis.cross(), cross_length);
+        let measured = ctx.compute_length(
+            &mut self.content,
+            auto_length,
+            context_size,
+            axis,
+            cross_length,
+        );
+
+        if axis == Axis::Horizontal {
+            measured.saturating_add(close_zone)
+        } else {
+            measured
+        }
+    }
+
+    fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
+        let content_w = (size.width - self.close_zone.get()).max(0.0);
+        let inner = Size::new(content_w, size.height);
+        let content_size = ctx.compute_size(&mut self.content, SizeDef::fit(inner), inner.into());
+        ctx.run_layout(&mut self.content, content_size);
+
+        let x = (content_w - content_size.width) * 0.5;
+        let y = (size.height - content_size.height) * 0.5;
+        ctx.place_child(&mut self.content, Point::new(x, y));
+
+        ctx.derive_baselines(&self.content);
+    }
+
+    fn pre_paint(
+        &mut self,
+        ctx: &mut PaintCtx<'_>,
+        _props: &PropertiesRef<'_>,
+        painter: &mut Painter<'_>,
+    ) {
+        let border_box = ctx.border_box();
+        let radius = self.corner_radius.get();
+        let shape = border_box.to_rounded_rect(radius);
+        let colors = self.state_colors(
+            self.disabled || ctx.is_disabled(),
+            ctx.is_active(),
+            ctx.is_hovered(),
+        );
+
+        if colors.background.components[3] > 0.0 {
+            painter.fill(shape, colors.background).draw();
+        }
+
+        let border_width = self.border_width.get();
+        if border_width > 0.0
+            && colors.border.components[3] > 0.0
+            && colors.border != colors.background
+        {
+            let half = border_width * 0.5;
+            let border_rect = border_box
+                .inset((-half, -half, -half, -half))
+                .to_rounded_rect((radius - half).max(0.0));
+            let stroke = Stroke {
+                width: border_width,
+                ..Default::default()
+            };
+            painter.stroke(border_rect, &stroke, colors.border).draw();
+        }
+
+        let close_zone = self.close_zone.get();
+        if close_zone > 0.0 && colors.foreground.components[3] > 0.0 {
+            let content_box = ctx.content_box();
+            let zone = Rect::new(
+                content_box.x1 - close_zone,
+                content_box.y0,
+                content_box.x1,
+                content_box.y1,
+            );
+            let arm = (close_zone * 0.25).clamp(3.0, 5.0);
+            let cx = zone.center().x;
+            let cy = zone.center().y;
+            let mut path = BezPath::new();
+            path.move_to((cx - arm, cy - arm));
+            path.line_to((cx + arm, cy + arm));
+            path.move_to((cx + arm, cy - arm));
+            path.line_to((cx - arm, cy + arm));
+            let stroke = Stroke {
+                width: 1.5,
+                start_cap: Cap::Round,
+                end_cap: Cap::Round,
+                ..Default::default()
+            };
+            painter.stroke(path, &stroke, colors.foreground).draw();
+        }
+
+        paint_focus_ring(
+            ctx,
+            painter,
+            border_box,
+            radius,
+            &self.focus_ring,
+            !(self.disabled || ctx.is_disabled()),
+        );
+    }
+
+    fn paint(
+        &mut self,
+        _ctx: &mut PaintCtx<'_>,
+        _props: &PropertiesRef<'_>,
+        _painter: &mut Painter<'_>,
+    ) {
+    }
+
+    fn get_cursor(&self, ctx: &QueryCtx<'_>, _pos: Point) -> CursorIcon {
+        if self.disabled || ctx.is_disabled() {
+            CursorIcon::NotAllowed
+        } else {
+            CursorIcon::Pointer
+        }
+    }
+
+    fn accessibility_role(&self) -> Role {
+        Role::Button
+    }
+
+    fn accessibility(
+        &mut self,
+        _ctx: &mut AccessCtx<'_>,
+        _props: &PropertiesRef<'_>,
+        node: &mut Node,
+    ) {
+        node.add_action(AccessAction::Click);
+    }
+
+    fn children_ids(&self) -> ChildrenIds {
+        ChildrenIds::from_slice(&[self.content.id()])
+    }
+
+    fn propagates_pointer_interaction(&self) -> bool {
+        false
+    }
+
+    fn accepts_focus(&self) -> bool {
+        true
+    }
+}

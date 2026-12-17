@@ -7,6 +7,7 @@ mod radio;
 mod selector;
 mod slider;
 mod switch;
+mod tag;
 mod text;
 mod text_input;
 
@@ -18,5 +19,6 @@ pub use radio::{RadioTheme, RadioView, radio};
 pub use selector::{SelectorTheme, SelectorView, selector};
 pub use slider::{SliderTheme, SliderView, slider};
 pub use switch::{SwitchTheme, SwitchView, switch};
+pub use tag::{TagTheme, TagView, tag};
 pub use text::{TextView, TextViewTheme, text};
 pub use text_input::{TextInputTheme, TextInputView, text_input};

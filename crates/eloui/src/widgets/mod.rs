@@ -6,6 +6,7 @@ mod radio;
 mod selector;
 mod slider;
 mod switch;
+mod tag;
 mod text_input;
 
 pub use badge::{Badge, BadgeColors};
@@ -16,4 +17,5 @@ pub use radio::{Radio, RadioToggled};
 pub use selector::{Selector, SelectorChanged, SelectorItemColors, SelectorMenuStyle};
 pub use slider::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors};
 pub use switch::{Switch, SwitchToggled};
+pub use tag::{Tag, TagAction};
 pub use text_input::{TextInput, TextInputColors, TextInputStateColors};
