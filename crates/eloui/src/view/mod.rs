@@ -1,3 +1,4 @@
+mod badge;
 mod button;
 mod checkbox;
 mod color;
@@ -9,6 +10,7 @@ mod switch;
 mod text;
 mod text_input;
 
+pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge};
 pub use button::{ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
