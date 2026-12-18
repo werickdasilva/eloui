@@ -1,3 +1,4 @@
+mod avatar;
 mod badge;
 mod button;
 mod checkbox;
@@ -9,6 +10,7 @@ mod switch;
 mod tag;
 mod text_input;
 
+pub use avatar::{Avatar, AvatarColors};
 pub use badge::{Badge, BadgeColors};
 pub use button::{Button, ButtonStateColors, StatefulButtonColors};
 pub use checkbox::{Checkbox, CheckboxToggled};

@@ -1,3 +1,4 @@
+mod avatar;
 mod badge;
 mod button;
 mod checkbox;
@@ -11,6 +12,7 @@ mod tag;
 mod text;
 mod text_input;
 
+pub use avatar::{AvatarColors, AvatarSize, AvatarSizeStyle, AvatarTheme, AvatarView, avatar};
 pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge};
 pub use button::{ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
