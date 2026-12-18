@@ -8,6 +8,7 @@ mod progress;
 mod radio;
 mod selector;
 mod slider;
+mod spinner;
 mod switch;
 mod tag;
 mod text;
@@ -24,6 +25,7 @@ pub use progress::{
 pub use radio::{RadioTheme, RadioView, radio};
 pub use selector::{SelectorTheme, SelectorView, selector};
 pub use slider::{SliderTheme, SliderView, slider};
+pub use spinner::{SpinnerColors, SpinnerTheme, SpinnerView, spinner};
 pub use switch::{SwitchTheme, SwitchView, switch};
 pub use tag::{TagTheme, TagView, tag};
 pub use text::{TextView, TextViewTheme, text};
