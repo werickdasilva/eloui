@@ -4,6 +4,7 @@ mod button;
 mod checkbox;
 mod color;
 mod divider;
+mod progress;
 mod radio;
 mod selector;
 mod slider;
@@ -17,6 +18,9 @@ pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge};
 pub use button::{ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
+pub use progress::{
+    ProgressColors, ProgressShape, ProgressTheme, ProgressView, progress, progress_circular,
+};
 pub use radio::{RadioTheme, RadioView, radio};
 pub use selector::{SelectorTheme, SelectorView, selector};
 pub use slider::{SliderTheme, SliderView, slider};
