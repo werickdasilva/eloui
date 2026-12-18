@@ -1,3 +1,4 @@
+mod alert_banner;
 mod avatar;
 mod badge;
 mod button;
@@ -15,6 +16,9 @@ mod tag;
 mod text;
 mod text_input;
 
+pub use alert_banner::{
+    AlertBannerColors, AlertBannerTheme, AlertBannerVariant, AlertBannerView, alert_banner,
+};
 pub use avatar::{AvatarColors, AvatarSize, AvatarSizeStyle, AvatarTheme, AvatarView, avatar};
 pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge};
 pub use button::{ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button};
