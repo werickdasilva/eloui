@@ -6,6 +6,7 @@ mod color;
 mod divider;
 mod progress;
 mod radio;
+mod scroll_area;
 mod selector;
 mod slider;
 mod spinner;
@@ -23,6 +24,7 @@ pub use progress::{
     ProgressColors, ProgressShape, ProgressTheme, ProgressView, progress, progress_circular,
 };
 pub use radio::{RadioTheme, RadioView, radio};
+pub use scroll_area::{ScrollAreaView, ScrollTheme, scroll_area};
 pub use selector::{SelectorTheme, SelectorView, selector};
 pub use slider::{SliderTheme, SliderView, slider};
 pub use spinner::{SpinnerColors, SpinnerTheme, SpinnerView, spinner};
