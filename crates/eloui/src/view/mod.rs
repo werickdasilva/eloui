@@ -15,6 +15,7 @@ mod switch;
 mod tag;
 mod text;
 mod text_input;
+mod tooltip;
 
 pub use alert_banner::{
     AlertBannerColors, AlertBannerTheme, AlertBannerVariant, AlertBannerView, alert_banner,
@@ -36,3 +37,6 @@ pub use switch::{SwitchTheme, SwitchView, switch};
 pub use tag::{TagTheme, TagView, tag};
 pub use text::{TextView, TextViewTheme, text};
 pub use text_input::{TextInputTheme, TextInputView, text_input};
+pub use tooltip::{
+    OverlayAlign, OverlayPlacement, OverlaySide, TooltipTheme, TooltipView, tooltip,
+};
