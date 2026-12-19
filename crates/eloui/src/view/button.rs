@@ -40,7 +40,7 @@ pub enum ButtonVariant {
 }
 
 impl ButtonVariant {
-    fn colors(self, theme: &ButtonTheme) -> StatefulButtonColors {
+    pub(crate) fn colors(self, theme: &ButtonTheme) -> StatefulButtonColors {
         match self {
             Self::Primary => theme.primary,
             Self::Secondary => theme.secondary,
@@ -65,7 +65,7 @@ pub enum ButtonSize {
 }
 
 impl ButtonSize {
-    fn style(self, theme: &ButtonTheme) -> &ButtonSizeStyle {
+    pub(crate) fn style(self, theme: &ButtonTheme) -> &ButtonSizeStyle {
         match self {
             Self::Small => &theme.small,
             Self::Medium => &theme.medium,
@@ -88,7 +88,7 @@ pub struct ButtonSizeStyle {
 }
 
 impl ButtonSizeStyle {
-    fn padding(self) -> Padding {
+    pub(crate) fn padding(self) -> Padding {
         Padding::from_vh(self.padding_vertical, self.padding_horizontal)
     }
 }

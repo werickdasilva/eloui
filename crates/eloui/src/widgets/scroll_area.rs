@@ -69,6 +69,7 @@ pub struct ScrollArea {
     constrain_horizontal: bool,
     constrain_vertical: bool,
     must_fill: bool,
+    reserve_scrollbar_gutter: bool,
     max_width: Option<Length>,
     max_height: Option<Length>,
     style: ScrollAreaStyle,
@@ -95,6 +96,7 @@ impl ScrollArea {
             constrain_horizontal: false,
             constrain_vertical: false,
             must_fill: false,
+            reserve_scrollbar_gutter: false,
             max_width: None,
             max_height: None,
             style: ScrollAreaStyle::default(),
@@ -127,6 +129,14 @@ impl ScrollArea {
     /// If `true`, the child size is guaranteed to be at least the size of the area.
     pub fn content_must_fill(mut self, must_fill: bool) -> Self {
         self.must_fill = must_fill;
+        self
+    }
+
+    /// Builder-style method to reserve horizontal space for the vertical
+    /// scrollbar when vertical scrolling is active, so it does not overlap
+    /// child content.
+    pub(crate) fn reserve_scrollbar_gutter(mut self, reserve: bool) -> Self {
+        self.reserve_scrollbar_gutter = reserve;
         self
     }
 
@@ -311,6 +321,10 @@ impl ScrollArea {
             }
         }
         self.set_scroll_pos_raw(viewport, content_size, new_pos);
+    }
+
+    fn vertical_scrollbar_gutter(&self) -> f64 {
+        self.style.width + self.style.edge_padding * 2.0
     }
 
     /// The cross-axis length constraint passed down to the child, honoring
@@ -721,13 +735,33 @@ impl Widget for ScrollArea {
                     Axis::Horizontal => self.max_width,
                     Axis::Vertical => self.max_height,
                 };
-                let length = ctx.compute_length(
+                let mut length = ctx.compute_length(
                     &mut self.child,
                     auto_length,
                     context_size,
                     axis,
                     cross_space,
                 );
+                if axis == Axis::Horizontal
+                    && self.reserve_scrollbar_gutter
+                    && !self.constrain_vertical
+                    && let Some(max_height) = self.max_height
+                {
+                    let child_height = ctx.compute_length(
+                        &mut self.child,
+                        LenDef::MaxContent,
+                        LayoutSize::maybe(Axis::Horizontal, Some(length)),
+                        Axis::Vertical,
+                        self.constrain_horizontal.then_some(length),
+                    );
+                    if child_height.get() > max_height.get() {
+                        let with_gutter = Length::px(length.get() + self.vertical_scrollbar_gutter());
+                        length = match len_req {
+                            LenReq::FitContent(available) => with_gutter.min(available),
+                            _ => with_gutter,
+                        };
+                    }
+                }
                 match max {
                     Some(max) => length.min(max),
                     None => length,
@@ -737,19 +771,30 @@ impl Widget for ScrollArea {
     }
 
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
-        let auto_size = SizeDef::new(
-            match self.constrain_horizontal {
-                true => LenDef::FitContent(size.width.px()),
-                false => LenDef::MaxContent,
-            },
-            match self.constrain_vertical {
-                true => LenDef::FitContent(size.height.px()),
-                false => LenDef::MaxContent,
-            },
-        );
-        let mut content_size = ctx.compute_size(&mut self.child, auto_size, size.into());
+        let auto_size = |width: f64| {
+            SizeDef::new(
+                match self.constrain_horizontal {
+                    true => LenDef::FitContent(width.px()),
+                    false => LenDef::MaxContent,
+                },
+                match self.constrain_vertical {
+                    true => LenDef::FitContent(size.height.px()),
+                    false => LenDef::MaxContent,
+                },
+            )
+        };
+        let mut inner_width = size.width;
+        let mut content_size = ctx.compute_size(&mut self.child, auto_size(inner_width), size.into());
+        if self.reserve_scrollbar_gutter
+            && !self.constrain_vertical
+            && content_size.height > size.height
+        {
+            inner_width = (size.width - self.vertical_scrollbar_gutter()).max(0.0);
+            let inner_size = Size::new(inner_width, size.height);
+            content_size = ctx.compute_size(&mut self.child, auto_size(inner_width), inner_size.into());
+        }
         if self.must_fill {
-            content_size = content_size.max(size);
+            content_size = content_size.max(Size::new(inner_width, size.height));
         }
         ctx.run_layout(&mut self.child, content_size);
         self.content_size = content_size;
