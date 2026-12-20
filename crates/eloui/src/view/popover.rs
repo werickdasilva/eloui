@@ -182,6 +182,7 @@ where
         custom_panel: None,
         open: None,
         on_toggle: None,
+        disabled: false,
         phantom: PhantomData,
     }
     .check_impl_widget_view()
@@ -235,6 +236,7 @@ where
         custom_panel: Some(Arc::new(build_panel)),
         open: None,
         on_toggle: None,
+        disabled: false,
         phantom: PhantomData,
     }
     .check_impl_widget_view()
@@ -251,6 +253,7 @@ pub struct PopoverView<V, State: 'static, Action: 'static> {
     custom_panel: Option<Arc<PanelBuilderFn<State, Action>>>,
     open: Option<bool>,
     on_toggle: Option<ToggleHandler<State, Action>>,
+    disabled: bool,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
 
@@ -317,6 +320,17 @@ impl<V, State: 'static, Action: 'static> PopoverView<V, State, Action> {
         F: Fn(&mut State, bool) -> Action + Send + Sync + 'static,
     {
         self.on_toggle = Some(Arc::new(on_toggle));
+        self
+    }
+
+    /// Sets whether the popover is disabled.
+    ///
+    /// A disabled popover never opens: anchor clicks, the open-on-attach
+    /// timer and programmatic [`open`](Self::open) are all ignored, and
+    /// disabling an open popover closes its panel. The anchor content keeps
+    /// receiving pointer events.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -720,6 +734,7 @@ where
             .gap(theme.gap)
             .max_overlay_width(theme.max_width)
             .max_height(theme.max_height)
+            .disabled(self.disabled)
             .on_open_change(on_open_change)
             .open_on_attach(open_on_attach);
             (widget, handlers)
@@ -734,6 +749,7 @@ where
             .gap(theme.gap)
             .max_overlay_width(theme.max_width)
             .max_height(theme.max_height)
+            .disabled(self.disabled)
             .on_open_change(on_open_change)
             .open_on_attach(open_on_attach);
             (widget, Vec::new())
@@ -784,6 +800,10 @@ where
                 PopoverPanelStyle::from(&theme),
                 Self::popover_options(&theme, self.placement),
             );
+        }
+
+        if self.disabled != prev.disabled {
+            LowLevelPopover::set_disabled(&mut element, self.disabled);
         }
 
         // Enforce the controlled open state, if any. `open`/`close` are
@@ -1045,16 +1065,19 @@ mod tests {
         let view: PopoverView<_, (), ()> = popover(button("Open").secondary(), "Panel body")
             .title("Panel title")
             .placement(placement)
-            .theme(theme.clone());
+            .theme(theme.clone())
+            .disabled(true);
         assert_eq!(view.placement, placement);
         assert_eq!(view.theme, Some(theme.clone()));
         assert_eq!(&*view.text, "Panel body");
         assert_eq!(&*view.title, "Panel title");
+        assert!(view.disabled);
 
         let default_view: PopoverView<_, (), ()> =
             popover(button("Open").secondary(), "Default body");
         assert_eq!(default_view.placement, OverlayPlacement::bottom());
         assert_eq!(default_view.theme, None);
         assert!(default_view.title.is_empty());
+        assert!(!default_view.disabled);
     }
 }

@@ -71,6 +71,7 @@ pub struct Tooltip {
     placement: OverlayPlacement,
     gap: Length,
     max_overlay_width: Option<Length>,
+    disabled: bool,
     anchor_size: Size,
     hovered: bool,
     dismissed: bool,
@@ -94,6 +95,7 @@ impl Tooltip {
             placement: OverlayPlacement::default(),
             gap: Length::ZERO,
             max_overlay_width: None,
+            disabled: false,
             anchor_size: Size::ZERO,
             hovered: false,
             dismissed: false,
@@ -122,6 +124,34 @@ impl Tooltip {
     pub fn max_overlay_width(mut self, max_overlay_width: impl Into<Option<Length>>) -> Self {
         self.max_overlay_width = max_overlay_width.into();
         self
+    }
+
+    /// Sets whether the tooltip is disabled.
+    ///
+    /// A disabled tooltip never shows: hovering schedules no dwell timer and
+    /// a pending or visible bubble is dismissed. The anchor content keeps
+    /// receiving pointer events.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Updates the disabled state at runtime.
+    ///
+    /// Disabling a visible or pending tooltip dismisses it.
+    pub fn set_disabled(this: &mut WidgetMut<'_, Self>, disabled: bool) {
+        if this.widget.disabled == disabled {
+            return;
+        }
+        this.widget.disabled = disabled;
+        if disabled {
+            this.widget.hovered = false;
+            this.widget.dismissed = false;
+            this.ctx.cancel_timer(TOOLTIP_TIMER_KEY);
+            if let Some(id) = this.ctx.get_attached_subwindow::<Overlay>() {
+                this.ctx.remove_subwindow(id);
+            }
+        }
     }
 
     /// Updates the tooltip text at runtime.
@@ -268,6 +298,9 @@ impl Tooltip {
     }
 
     fn show_in_update(&mut self, ctx: &mut UpdateCtx<'_>) {
+        if self.disabled || ctx.is_disabled() {
+            return;
+        }
         if ctx.get_attached_subwindow::<Overlay>().is_some() {
             return;
         }
@@ -327,7 +360,11 @@ impl Widget for Tooltip {
         match event {
             Update::ChildHoveredChanged(true) | Update::HoveredChanged(true) => {
                 self.hovered = true;
-                if self.dismissed || ctx.get_attached_subwindow::<Overlay>().is_some() {
+                if self.disabled
+                    || ctx.is_disabled()
+                    || self.dismissed
+                    || ctx.get_attached_subwindow::<Overlay>().is_some()
+                {
                     return;
                 }
                 if self.delay.is_zero() {
@@ -349,6 +386,8 @@ impl Widget for Tooltip {
             }
             Update::TimerFired(key)
                 if *key == TOOLTIP_TIMER_KEY
+                    && !self.disabled
+                    && !ctx.is_disabled()
                     && self.hovered
                     && !self.dismissed
                     && ctx.get_attached_subwindow::<Overlay>().is_none() =>
@@ -422,6 +461,7 @@ mod tests {
         assert_eq!(tooltip.placement, OverlayPlacement::top());
         assert_eq!(tooltip.gap, Length::ZERO);
         assert_eq!(tooltip.max_overlay_width, None);
+        assert!(!tooltip.disabled);
         assert_eq!(tooltip.anchor_size, Size::ZERO);
         assert!(!tooltip.hovered);
         assert!(!tooltip.dismissed);
@@ -435,11 +475,13 @@ mod tests {
             .delay(Duration::from_millis(50))
             .placement(placement)
             .gap(Length::px(6.0))
-            .max_overlay_width(Length::px(240.0));
+            .max_overlay_width(Length::px(240.0))
+            .disabled(true);
 
         assert_eq!(tooltip.delay, Duration::from_millis(50));
         assert_eq!(tooltip.placement, placement);
         assert_eq!(tooltip.gap, Length::px(6.0));
         assert_eq!(tooltip.max_overlay_width, Some(Length::px(240.0)));
+        assert!(tooltip.disabled);
     }
 }

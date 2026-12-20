@@ -142,6 +142,7 @@ where
         text: text.into(),
         placement: OverlayPlacement::top(),
         theme: None,
+        disabled: false,
         phantom: PhantomData,
     }
     .check_impl_widget_view()
@@ -154,6 +155,7 @@ pub struct TooltipView<V, State: 'static, Action: 'static> {
     text: ArcStr,
     placement: OverlayPlacement,
     theme: Option<TooltipTheme>,
+    disabled: bool,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
 
@@ -172,6 +174,16 @@ impl<V, State: 'static, Action: 'static> TooltipView<V, State, Action> {
     /// and over the tooltip theme derived from [`ThemeData`].
     pub fn theme(mut self, theme: TooltipTheme) -> Self {
         self.theme = Some(theme);
+        self
+    }
+
+    /// Sets whether the tooltip is disabled.
+    ///
+    /// A disabled tooltip never shows: hovering schedules no dwell timer and
+    /// a pending or visible bubble is dismissed. The anchor content keeps
+    /// receiving pointer events.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -212,7 +224,8 @@ where
         .placement(self.placement)
         .gap(theme.gap)
         .delay(theme.delay)
-        .max_overlay_width(theme.max_width);
+        .max_overlay_width(theme.max_width)
+        .disabled(self.disabled);
 
         (
             ctx.create_pod(widget),
@@ -232,6 +245,9 @@ where
         app_state: &mut State,
     ) {
         let theme = self.resolve_theme(ctx);
+        if self.disabled != prev.disabled {
+            LowLevelTooltip::set_disabled(&mut element, self.disabled);
+        }
         LowLevelTooltip::sync_options(
             &mut element,
             self.text.clone(),
@@ -370,13 +386,16 @@ mod tests {
         let placement = OverlayPlacement::bottom().with_align(crate::widgets::OverlayAlign::Start);
         let view: TooltipView<_, (), ()> = tooltip(text("Hover me"), "Helpful text")
             .placement(placement)
-            .theme(theme.clone());
+            .theme(theme.clone())
+            .disabled(true);
         assert_eq!(view.placement, placement);
         assert_eq!(view.theme, Some(theme.clone()));
         assert_eq!(&*view.text, "Helpful text");
+        assert!(view.disabled);
 
         let default_view: TooltipView<_, (), ()> = tooltip(text("Hover me"), "Default");
         assert_eq!(default_view.placement, OverlayPlacement::top());
         assert_eq!(default_view.theme, None);
+        assert!(!default_view.disabled);
     }
 }

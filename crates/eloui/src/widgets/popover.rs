@@ -121,6 +121,7 @@ pub struct Popover {
     gap: Length,
     max_overlay_width: Option<Length>,
     max_height: Option<Length>,
+    disabled: bool,
     anchor_size: Size,
     pressed_inside: bool,
     panel_mode: PanelMode,
@@ -152,6 +153,7 @@ impl Popover {
             gap: Length::ZERO,
             max_overlay_width: None,
             max_height: None,
+            disabled: false,
             anchor_size: Size::ZERO,
             pressed_inside: false,
             panel_mode: PanelMode::Text,
@@ -181,6 +183,7 @@ impl Popover {
             gap: Length::ZERO,
             max_overlay_width: None,
             max_height: None,
+            disabled: false,
             anchor_size: Size::ZERO,
             pressed_inside: false,
             panel_mode: PanelMode::Custom {
@@ -230,6 +233,17 @@ impl Popover {
         self
     }
 
+    /// Sets whether the popover is disabled.
+    ///
+    /// A disabled popover never opens: anchor clicks, the open-on-attach
+    /// timer and programmatic [`open`](Self::open) calls are all ignored.
+    /// Disabling an open popover closes its panel. The anchor content keeps
+    /// receiving pointer events.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
     /// Sets a callback invoked with the new open state whenever the panel
     /// opens or closes.
     ///
@@ -257,7 +271,12 @@ impl Popover {
     }
 
     /// Opens the popover panel if it is closed.
+    ///
+    /// Does nothing while the popover is disabled.
     pub fn open(this: &mut WidgetMut<'_, Self>) {
+        if this.widget.disabled || this.ctx.is_disabled() {
+            return;
+        }
         if this.widget.open_state.get()
             && this.ctx.get_attached_subwindow::<Overlay>().is_some()
         {
@@ -313,6 +332,20 @@ impl Popover {
             max_height: this.widget.max_height,
         };
         Self::sync_custom_panel(this, panel, panel_style, options);
+    }
+
+    /// Updates the disabled state at runtime.
+    ///
+    /// Disabling an open popover closes its panel.
+    pub fn set_disabled(this: &mut WidgetMut<'_, Self>, disabled: bool) {
+        if this.widget.disabled == disabled {
+            return;
+        }
+        this.widget.disabled = disabled;
+        if disabled {
+            this.widget.pressed_inside = false;
+            Self::close(this);
+        }
     }
 
     /// Updates the panel body text at runtime.
@@ -572,7 +605,7 @@ impl Popover {
     }
 
     fn open_in_event(&mut self, ctx: &mut EventCtx<'_>) {
-        if self.open_state.get() {
+        if self.disabled || ctx.is_disabled() || self.open_state.get() {
             return;
         }
         let position = ctx.to_window(Point::ZERO);
@@ -612,7 +645,10 @@ impl Popover {
     /// Opens the panel from an [`UpdateCtx`], used by the deferred
     /// open-on-attach timer once the anchor's window position is valid.
     fn open_in_update(&mut self, ctx: &mut UpdateCtx<'_>) {
-        if self.open_state.get() && ctx.get_attached_subwindow::<Overlay>().is_some() {
+        if self.disabled
+            || ctx.is_disabled()
+            || (self.open_state.get() && ctx.get_attached_subwindow::<Overlay>().is_some())
+        {
             return;
         }
         let position = ctx.to_window(Point::ZERO);
@@ -882,7 +918,7 @@ impl Widget for Popover {
         _props: &mut PropertiesMut<'_>,
         event: &PointerEvent,
     ) {
-        if ctx.is_disabled() {
+        if self.disabled || ctx.is_disabled() {
             self.pressed_inside = false;
             return;
         }
@@ -1016,6 +1052,7 @@ mod tests {
         assert_eq!(popover.gap, Length::ZERO);
         assert_eq!(popover.max_overlay_width, None);
         assert_eq!(popover.anchor_size, Size::ZERO);
+        assert!(!popover.disabled);
         assert!(!popover.pressed_inside);
     }
 
@@ -1056,12 +1093,14 @@ mod tests {
             .placement(placement)
             .gap(Length::px(6.0))
             .max_overlay_width(Length::px(260.0))
-            .max_height(Length::px(200.0));
+            .max_height(Length::px(200.0))
+            .disabled(true);
 
         assert_eq!(&*popover.title, "Details");
         assert_eq!(popover.placement, placement);
         assert_eq!(popover.gap, Length::px(6.0));
         assert_eq!(popover.max_overlay_width, Some(Length::px(260.0)));
         assert_eq!(popover.max_height, Some(Length::px(200.0)));
+        assert!(popover.disabled);
     }
 }
