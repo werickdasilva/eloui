@@ -135,7 +135,7 @@ impl ScrollArea {
     /// Builder-style method to reserve horizontal space for the vertical
     /// scrollbar when vertical scrolling is active, so it does not overlap
     /// child content.
-    pub(crate) fn reserve_scrollbar_gutter(mut self, reserve: bool) -> Self {
+    pub fn reserve_scrollbar_gutter(mut self, reserve: bool) -> Self {
         self.reserve_scrollbar_gutter = reserve;
         self
     }
@@ -440,6 +440,15 @@ impl ScrollArea {
                 this.ctx.request_anim_frame();
             }
             this.ctx.request_post_paint();
+        }
+    }
+
+    /// Sets whether to reserve horizontal space for the vertical scrollbar
+    /// when vertical scrolling is active.
+    pub fn set_reserve_scrollbar_gutter(this: &mut WidgetMut<'_, Self>, reserve: bool) {
+        if this.widget.reserve_scrollbar_gutter != reserve {
+            this.widget.reserve_scrollbar_gutter = reserve;
+            this.ctx.request_layout();
         }
     }
 

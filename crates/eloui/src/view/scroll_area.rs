@@ -124,6 +124,7 @@ where
         content_must_fill: false,
         max_width: None,
         max_height: None,
+        reserve_scrollbar_gutter: false,
         theme: None,
         phantom: PhantomData,
     }
@@ -144,6 +145,7 @@ pub struct ScrollAreaView<V, State: 'static, Action: 'static> {
     content_must_fill: bool,
     max_width: Option<Length>,
     max_height: Option<Length>,
+    reserve_scrollbar_gutter: bool,
     theme: Option<ScrollTheme>,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
@@ -197,6 +199,16 @@ impl<V, State: 'static, Action: 'static> ScrollAreaView<V, State, Action> {
         self
     }
 
+    /// Sets whether to reserve horizontal space for the vertical scrollbar
+    /// when vertical scrolling is active.
+    ///
+    /// When `true`, the area keeps room for the scrollbar lane so it does
+    /// not overlap child content. Defaults to `false`.
+    pub fn reserve_scrollbar_gutter(mut self, reserve: bool) -> Self {
+        self.reserve_scrollbar_gutter = reserve;
+        self
+    }
+
     /// Sets a per-instance theme override.
     ///
     /// This takes precedence over a `ScrollTheme` provided in the environment
@@ -235,6 +247,7 @@ where
             .constrain_vertical(self.constrain_vertical)
             .constrain_horizontal(self.constrain_horizontal)
             .content_must_fill(self.content_must_fill)
+            .reserve_scrollbar_gutter(self.reserve_scrollbar_gutter)
             .with_style(style);
         if let Some(max_width) = self.max_width {
             widget = widget.max_width(max_width);
@@ -273,6 +286,12 @@ where
         }
         if self.max_height != prev.max_height {
             ScrollArea::set_max_height(&mut element, self.max_height);
+        }
+        if self.reserve_scrollbar_gutter != prev.reserve_scrollbar_gutter {
+            ScrollArea::set_reserve_scrollbar_gutter(
+                &mut element,
+                self.reserve_scrollbar_gutter,
+            );
         }
 
         let theme = self.resolve_theme(ctx);
@@ -396,12 +415,14 @@ mod tests {
             .content_must_fill(true)
             .max_width(Length::px(240.0))
             .max_height(Some(Length::px(120.0)))
+            .reserve_scrollbar_gutter(true)
             .theme(theme.clone());
         assert!(view.constrain_vertical);
         assert!(!view.constrain_horizontal);
         assert!(view.content_must_fill);
         assert_eq!(view.max_width, Some(Length::px(240.0)));
         assert_eq!(view.max_height, Some(Length::px(120.0)));
+        assert!(view.reserve_scrollbar_gutter);
         assert_eq!(view.theme, Some(theme));
     }
 }
