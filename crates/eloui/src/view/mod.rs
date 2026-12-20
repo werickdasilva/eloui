@@ -5,6 +5,7 @@ mod button;
 mod checkbox;
 mod color;
 mod divider;
+mod icon;
 mod popover;
 mod progress;
 mod radio;
@@ -26,6 +27,7 @@ pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge};
 pub use button::{ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
+pub use icon::{IconView, icon};
 pub use popover::{PopoverPanelBuilder, PopoverTheme, PopoverView, popover, popover_with};
 pub use progress::{
     ProgressColors, ProgressShape, ProgressTheme, ProgressView, progress, progress_circular,

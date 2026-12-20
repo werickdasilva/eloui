@@ -7,4 +7,5 @@ license.workspace = true
 
 [dependencies]
 xilem.workspace = true
+eloui_icon.workspace = true
 eloui_theme.workspace = true
