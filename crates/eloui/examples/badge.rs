@@ -6,14 +6,46 @@
 //! cargo run -p eloui --example badge
 //! ```
 
+use std::sync::Arc;
+
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{BadgeVariant, badge, button, text};
+use eloui::view::{BadgeVariant, badge, badge_dot, button, icon, text};
+use eloui_icon::{IconSource, usvg};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
 use xilem::view::{CrossAxisAlignment, flex_col, flex_row, portal};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum DemoIcon {
+    Check,
+    Star,
+}
+
+impl IconSource for DemoIcon {
+    type CacheKey = Self;
+
+    fn cache_key(&self) -> Self {
+        *self
+    }
+
+    fn build_tree(&self, color: [u8; 4]) -> Arc<usvg::Tree> {
+        let [r, g, b, a] = color;
+        let path = match self {
+            Self::Check => "M9.55 17.55 4 12l1.4-1.4 4.15 4.15L18.6 5.7 20 7.1z",
+            Self::Star => {
+                "M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
+            }
+        };
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="rgb({r},{g},{b})" fill-opacity="{}" d="{path}"/></svg>"#,
+            f32::from(a) / 255.0
+        );
+        Arc::new(usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("valid demo SVG"))
+    }
+}
 
 struct AppState {
     theme: ThemeStore,
@@ -56,7 +88,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         text("eloui Badge")
             .variant(TextVariant::DisplaySmall)
             .color_role(ColorRole::Primary),
-        text("Themed pill badges with semantic variants and theme-aware typography.")
+        text("Themed pill and dot badges with semantic variants, optional icons and theme-aware typography.")
             .variant(TextVariant::BodyLarge),
         button(toggle_label).on_press(toggle_theme).primary(),
         text("Variants").variant(TextVariant::TitleMedium),
@@ -67,6 +99,41 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
             badge("Warning").variant(BadgeVariant::Warning),
             badge("Danger").variant(BadgeVariant::Danger),
             badge("Outline").variant(BadgeVariant::Outline),
+        ))
+        .cross_axis_alignment(CrossAxisAlignment::Center)
+        .gap(Length::px(spacing.sm)),
+        text("With icons").variant(TextVariant::TitleMedium),
+        flex_row((
+            badge("Primary").icon(
+                icon(DemoIcon::Check)
+                    .size(Length::px(12.0))
+                    .color(theme.color(ColorRole::OnPrimary)),
+            ),
+            badge("Success")
+                .variant(BadgeVariant::Success)
+                .icon(
+                    icon(DemoIcon::Check)
+                        .size(Length::px(12.0))
+                        .color(theme.color(ColorRole::OnSuccess)),
+                ),
+            badge("Outline")
+                .variant(BadgeVariant::Outline)
+                .icon(
+                    icon(DemoIcon::Star)
+                        .size(Length::px(12.0))
+                        .color(theme.color(ColorRole::OnSurface)),
+                ),
+        ))
+        .cross_axis_alignment(CrossAxisAlignment::Center)
+        .gap(Length::px(spacing.sm)),
+        text("Dot mode").variant(TextVariant::TitleMedium),
+        flex_row((
+            badge_dot(),
+            badge_dot().variant(BadgeVariant::Secondary),
+            badge_dot().variant(BadgeVariant::Success),
+            badge_dot().variant(BadgeVariant::Warning),
+            badge_dot().variant(BadgeVariant::Danger),
+            badge_dot().variant(BadgeVariant::Outline),
         ))
         .cross_axis_alignment(CrossAxisAlignment::Center)
         .gap(Length::px(spacing.sm)),
@@ -103,7 +170,7 @@ fn main() -> Result<(), EventLoopError> {
         },
         app_logic,
         WindowOptions::new("eloui badge example")
-            .with_initial_inner_size(LogicalSize::new(760.0, 520.0)),
+            .with_initial_inner_size(LogicalSize::new(760.0, 680.0)),
     )
     .with_default_base_color(base_color);
 
