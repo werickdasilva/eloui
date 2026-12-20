@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use eloui::theme::{Color, ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{ButtonIconPosition, ButtonSize, button, icon, text};
+use eloui::view::{ButtonIconPosition, ButtonSize, button, icon, icon_button, text};
 use eloui_icon::{IconSource, usvg};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
@@ -23,6 +23,8 @@ enum DemoIcon {
     Plus,
     ArrowRight,
     Check,
+    Search,
+    Trash,
 }
 
 impl IconSource for DemoIcon {
@@ -38,6 +40,8 @@ impl IconSource for DemoIcon {
             Self::Plus => "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z",
             Self::ArrowRight => "M12.3 5.3 19 12l-6.7 6.7-1.4-1.4 4.3-4.3H5v-2h10.2l-4.3-4.3z",
             Self::Check => "M9.55 17.55 4 12l1.4-1.4 4.15 4.15L18.6 5.7 20 7.1z",
+            Self::Search => "M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
+            Self::Trash => "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
         };
         let svg = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="rgb({r},{g},{b})" fill-opacity="{}" d="{path}"/></svg>"#,
@@ -185,6 +189,25 @@ fn icon_section(on_primary: Color, on_surface: Color) -> impl WidgetView<AppStat
                     .size(Length::px(18.0))
                     .color(on_surface),
             ),
+        ))
+        .gap(Length::px(8.0)),
+        text("Icon buttons show only an icon and need an accessibility label.")
+            .variant(TextVariant::BodyMedium),
+        flex_row((
+            icon_button(icon(DemoIcon::Search).size(Length::px(18.0)).color(on_primary))
+                .accessibility_label("Search")
+                .on_press(increment),
+            icon_button(icon(DemoIcon::Plus).size(Length::px(18.0)).color(on_surface))
+                .outline()
+                .accessibility_label("Add")
+                .on_press(increment),
+            icon_button(icon(DemoIcon::Trash).size(Length::px(18.0)).color(on_surface))
+                .ghost()
+                .accessibility_label("Delete")
+                .on_press(increment),
+            icon_button(icon(DemoIcon::Check).size(Length::px(18.0)).color(on_surface))
+                .accessibility_label("Done")
+                .disabled(true),
         ))
         .gap(Length::px(8.0)),
     ))

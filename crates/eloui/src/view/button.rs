@@ -309,12 +309,29 @@ pub fn button<State: 'static, Action: 'static>(
         size: ButtonSize::Medium,
         label: label.into(),
         icon: None,
+        icon_only: false,
         icon_position: ButtonIconPosition::Left,
         on_press: None,
         disabled: false,
         loading: false,
+        accessibility_label: None,
         theme: None,
         phantom: PhantomData,
+    }
+}
+
+/// Creates a themed button that shows only an icon, without a text label.
+///
+/// Since there is no visible text, set an accessible name with
+/// [`ButtonView::accessibility_label`] so assistive technologies can
+/// announce the button's purpose.
+pub fn icon_button<State: 'static, Action: 'static>(
+    icon: impl WidgetView<State, Action>,
+) -> ButtonView<State, Action> {
+    ButtonView {
+        icon: Some(Arc::from(icon.boxed())),
+        icon_only: true,
+        ..button("")
     }
 }
 
@@ -327,10 +344,12 @@ pub struct ButtonView<State: 'static, Action: 'static> {
     size: ButtonSize,
     label: ArcStr,
     icon: Option<Arc<AnyWidgetView<State, Action>>>,
+    icon_only: bool,
     icon_position: ButtonIconPosition,
     on_press: Option<PressCallback<State, Action>>,
     disabled: bool,
     loading: bool,
+    accessibility_label: Option<ArcStr>,
     theme: Option<ButtonTheme>,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
@@ -414,6 +433,15 @@ impl<State: 'static, Action: 'static> ButtonView<State, Action> {
         self
     }
 
+    /// Sets the accessible name announced for the button.
+    ///
+    /// This overrides the visible label for assistive technologies. It is
+    /// mainly useful for [`icon_button`]s, which have no visible text.
+    pub fn accessibility_label(mut self, label: impl Into<ArcStr>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
     /// Sets whether the button is in a loading state.
     ///
     /// While loading, the button ignores activation and shows an animated
@@ -449,6 +477,25 @@ impl<State: 'static, Action: 'static> ButtonView<State, Action> {
             .line_height(LineHeight::Absolute(size.line_height))
             .letter_spacing(theme.label_style.letter_spacing)
             .color(foreground)
+    }
+
+    /// The padding applied to the button: square for icon-only buttons.
+    fn resolved_padding(&self, theme: &ButtonTheme) -> Padding {
+        let size = self.size.style(theme);
+        if self.icon_only {
+            Padding::all(size.padding_vertical)
+        } else {
+            size.padding()
+        }
+    }
+
+    /// The gap between icon and label; icon-only buttons have no label.
+    fn resolved_icon_gap(&self, theme: &ButtonTheme) -> Length {
+        if self.icon_only {
+            Length::ZERO
+        } else {
+            theme.icon_gap
+        }
     }
 }
 
@@ -552,11 +599,15 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
             theme.border_width,
         )
         .icon_position(self.icon_position)
-        .icon_gap(theme.icon_gap)
+        .icon_gap(self.resolved_icon_gap(&theme))
         .focus_ring(focus_ring)
         .disabled(self.disabled)
         .loading(self.loading)
         .loading_size(self.size.style(&theme).loading_size);
+
+        if let Some(label) = &self.accessibility_label {
+            widget = widget.accessibility_label(label.clone());
+        }
 
         let icon_state: Option<Box<dyn Any>> = match &self.icon {
             Some(icon) => {
@@ -570,9 +621,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
 
         let element = ctx.with_action_widget(|ctx| {
             let mut pod = ctx.create_pod(widget);
-            pod.new_widget
-                .properties
-                .insert(self.size.style(&theme).padding());
+            pod.new_widget.properties.insert(self.resolved_padding(&theme));
             pod
         });
 
@@ -605,7 +654,9 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
         if theme_changed {
             Button::set_corner_radius(&mut element, theme.corner_radius);
             Button::set_border_width(&mut element, theme.border_width);
-            Button::set_icon_gap(&mut element, theme.icon_gap);
+        }
+        if theme_changed || self.icon_only != prev.icon_only {
+            Button::set_icon_gap(&mut element, self.resolved_icon_gap(&theme));
         }
         if self.icon_position != prev.icon_position {
             Button::set_icon_position(&mut element, self.icon_position);
@@ -613,8 +664,8 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
         if focus_ring != view_state.focus_ring {
             Button::set_focus_ring(&mut element, focus_ring);
         }
-        if theme_changed || self.size != prev.size {
-            element.insert_prop(self.size.style(&theme).padding());
+        if theme_changed || self.size != prev.size || self.icon_only != prev.icon_only {
+            element.insert_prop(self.resolved_padding(&theme));
             Button::set_loading_size(&mut element, self.size.style(&theme).loading_size);
         }
         if self.disabled != prev.disabled {
@@ -622,6 +673,9 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
         }
         if self.loading != prev.loading {
             Button::set_loading(&mut element, self.loading);
+        }
+        if self.accessibility_label != prev.accessibility_label {
+            Button::set_accessibility_label(&mut element, self.accessibility_label.clone());
         }
 
         let label_view = self.styled_label(&theme);
@@ -837,5 +891,33 @@ mod tests {
         let view: ButtonView<(), ()> = button("Save").loading(true);
         assert!(view.loading);
         assert_eq!(ButtonTheme::default().medium.loading_size, Length::px(20.0));
+    }
+
+    #[test]
+    fn icon_button_has_no_label_and_square_padding() {
+        let view: ButtonView<(), ()> = icon_button(label("icon"));
+        assert!(view.icon_only);
+        assert!(view.icon.is_some());
+        assert!(view.label.is_empty());
+
+        let theme = ButtonTheme::default();
+        let size = ButtonSize::Medium.style(&theme);
+        assert_eq!(view.resolved_padding(&theme), Padding::all(size.padding_vertical));
+        assert_eq!(view.resolved_icon_gap(&theme), Length::ZERO);
+
+        let regular: ButtonView<(), ()> = button("Save");
+        assert!(!regular.icon_only);
+        assert_eq!(regular.resolved_padding(&theme), size.padding());
+        assert_eq!(regular.resolved_icon_gap(&theme), theme.icon_gap);
+    }
+
+    #[test]
+    fn accessibility_label_builder_preserves_value() {
+        let view: ButtonView<(), ()> = button("Save").accessibility_label("Guardar");
+        assert_eq!(view.accessibility_label.as_deref(), Some("Guardar"));
+
+        let icon_only: ButtonView<(), ()> =
+            icon_button(label("icon")).accessibility_label("Delete");
+        assert_eq!(icon_only.accessibility_label.as_deref(), Some("Delete"));
     }
 }

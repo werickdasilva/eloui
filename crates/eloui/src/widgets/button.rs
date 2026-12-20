@@ -5,7 +5,7 @@ use std::time::Duration;
 use xilem::masonry::{
     accesskit::{Action as AccessAction, Node, Role},
     core::{
-        AccessCtx, AccessEvent, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
+        AccessCtx, AccessEvent, ArcStr, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
         NewWidget, PaintCtx, PointerButtonEvent, PointerEvent, PropertiesMut, PropertiesRef,
         QueryCtx, RegisterCtx, TextEvent, Update, UpdateCtx, Widget, WidgetMut, WidgetPod,
         keyboard::{Key, NamedKey},
@@ -106,6 +106,7 @@ pub struct Button {
     loading: bool,
     loading_size: Length,
     spinner: WidgetPod<Spinner>,
+    accessibility_label: Option<ArcStr>,
 }
 
 impl Button {
@@ -136,6 +137,7 @@ impl Button {
                 .duration(Duration::ZERO),
             )
             .to_pod(),
+            accessibility_label: None,
         }
     }
 
@@ -181,6 +183,15 @@ impl Button {
     /// Sets the box size of the loading spinner.
     pub fn loading_size(mut self, size: Length) -> Self {
         self.loading_size = size;
+        self
+    }
+
+    /// Sets the accessible name announced for the button.
+    ///
+    /// This is only needed when the visible label does not describe the
+    /// button, e.g. for icon-only buttons.
+    pub fn accessibility_label(mut self, label: impl Into<ArcStr>) -> Self {
+        self.accessibility_label = Some(label.into());
         self
     }
 
@@ -288,6 +299,15 @@ impl Button {
         }
         this.widget.loading_size = size;
         this.ctx.request_layout();
+    }
+
+    /// Updates the accessible name at runtime.
+    pub fn set_accessibility_label(this: &mut WidgetMut<'_, Self>, label: Option<ArcStr>) {
+        if this.widget.accessibility_label == label {
+            return;
+        }
+        this.widget.accessibility_label = label;
+        this.ctx.request_accessibility_update();
     }
 
     /// Returns a mutable reference to the label child.
@@ -664,6 +684,9 @@ impl Widget for Button {
         node: &mut Node,
     ) {
         node.add_action(AccessAction::Click);
+        if let Some(label) = &self.accessibility_label {
+            node.set_label(label.to_string());
+        }
     }
 
     fn children_ids(&self) -> ChildrenIds {
@@ -743,6 +766,18 @@ mod tests {
         assert_eq!(button.loading_size, Length::px(24.0));
     }
 
+    #[test]
+    fn accessibility_label_builder_preserves_value() {
+        let button = Button::new(
+            Label::new("").prepare().erased(),
+            test_colors(),
+            Length::px(8.0),
+            Length::px(1.0),
+        )
+        .accessibility_label("Delete");
+        assert_eq!(button.accessibility_label.as_deref(), Some("Delete"));
+    }
+
     mod interaction {
         use super::*;
         use crate::widgets::test_support;
@@ -817,6 +852,19 @@ mod tests {
                 .filter(|child| child.downcast::<Spinner>().is_none())
                 .all(|child| child.ctx().is_stashed());
             assert!(content_stashed, "label should be stashed while loading");
+        }
+
+        #[test]
+        fn accessibility_label_is_exposed_in_access_tree() {
+            let mut harness =
+                test_support::harness(button(false).accessibility_label("Save document"));
+            harness.redraw();
+            let tag = harness.root_tag();
+
+            let node = harness
+                .access_node(tag)
+                .expect("button should have an access node");
+            assert_eq!(node.label().as_deref(), Some("Save document"));
         }
 
         #[test]

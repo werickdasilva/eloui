@@ -26,6 +26,7 @@ pub use avatar::{AvatarColors, AvatarSize, AvatarSizeStyle, AvatarTheme, AvatarV
 pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge, badge_dot};
 pub use button::{
     ButtonIconPosition, ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button,
+    icon_button,
 };
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
