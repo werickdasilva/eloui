@@ -74,12 +74,25 @@ impl StatefulButtonColors {
     }
 }
 
+/// The horizontal placement of a [`Button`]'s icon relative to its label.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ButtonIconPosition {
+    /// Place the icon before the label, on the left.
+    #[default]
+    Left,
+    /// Place the icon after the label, on the right.
+    Right,
+}
+
 /// A button widget with themed state colors, a border, and a focus ring.
 ///
 /// The higher-level [`ButtonView`](crate::view::ButtonView) creates this
-/// widget and supplies its label and [`StatefulButtonColors`].
+/// widget and supplies its label, optional icon, and [`StatefulButtonColors`].
 pub struct Button {
     label: WidgetPod<dyn Widget>,
+    icon: Option<WidgetPod<dyn Widget>>,
+    icon_position: ButtonIconPosition,
+    icon_gap: Length,
     colors: StatefulButtonColors,
     corner_radius: Length,
     border_width: Length,
@@ -97,12 +110,33 @@ impl Button {
     ) -> Self {
         Self {
             label: label.to_pod(),
+            icon: None,
+            icon_position: ButtonIconPosition::Left,
+            icon_gap: Length::ZERO,
             colors,
             corner_radius,
             border_width,
             focus_ring: FocusRing::default(),
             disabled: false,
         }
+    }
+
+    /// Sets an optional icon child shown next to the label.
+    pub fn icon(mut self, icon: NewWidget<dyn Widget>) -> Self {
+        self.icon = Some(icon.to_pod());
+        self
+    }
+
+    /// Sets the horizontal placement of the icon relative to the label.
+    pub fn icon_position(mut self, position: ButtonIconPosition) -> Self {
+        self.icon_position = position;
+        self
+    }
+
+    /// Sets the gap between the icon and the label.
+    pub fn icon_gap(mut self, gap: Length) -> Self {
+        self.icon_gap = gap;
+        self
     }
 
     /// Sets the focus ring style.
@@ -115,6 +149,41 @@ impl Button {
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
+    }
+
+    /// Replaces the icon child, or adds one when the button has no icon.
+    pub fn set_icon(this: &mut WidgetMut<'_, Self>, icon: NewWidget<dyn Widget>) {
+        let icon = icon.to_pod();
+        if let Some(old_icon) = this.widget.icon.replace(icon) {
+            this.ctx.remove_child(old_icon);
+        }
+        this.ctx.children_changed();
+    }
+
+    /// Removes the icon child, if present.
+    pub fn remove_icon(this: &mut WidgetMut<'_, Self>) {
+        if let Some(icon) = this.widget.icon.take() {
+            this.ctx.remove_child(icon);
+            this.ctx.children_changed();
+        }
+    }
+
+    /// Updates the horizontal icon placement at runtime.
+    pub fn set_icon_position(this: &mut WidgetMut<'_, Self>, position: ButtonIconPosition) {
+        if this.widget.icon_position == position {
+            return;
+        }
+        this.widget.icon_position = position;
+        this.ctx.request_layout();
+    }
+
+    /// Updates the gap between the icon and label at runtime.
+    pub fn set_icon_gap(this: &mut WidgetMut<'_, Self>, gap: Length) {
+        if this.widget.icon_gap == gap {
+            return;
+        }
+        this.widget.icon_gap = gap;
+        this.ctx.request_layout();
     }
 
     /// Updates the state colors at runtime.
@@ -168,6 +237,12 @@ impl Button {
     /// Returns a mutable reference to the label child.
     pub fn label_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, dyn Widget> {
         this.ctx.get_mut(&mut this.widget.label)
+    }
+
+    /// Returns a mutable reference to the icon child, if present.
+    pub fn icon_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> Option<WidgetMut<'t, dyn Widget>> {
+        let icon = this.widget.icon.as_mut()?;
+        Some(this.ctx.get_mut(icon))
     }
 
     pub(crate) fn state_colors(
@@ -292,6 +367,9 @@ impl Widget for Button {
 
     fn register_children(&mut self, ctx: &mut RegisterCtx<'_>) {
         ctx.register_child(&mut self.label);
+        if let Some(icon) = &mut self.icon {
+            ctx.register_child(icon);
+        }
     }
 
     fn measure(
@@ -304,21 +382,83 @@ impl Widget for Button {
     ) -> Length {
         let auto_length = len_req.into();
         let context_size = LayoutSize::maybe(axis.cross(), cross_length);
-        ctx.compute_length(
-            &mut self.label,
-            auto_length,
-            context_size,
-            axis,
-            cross_length,
-        )
+        let Some(icon) = self.icon.as_mut() else {
+            return ctx.compute_length(
+                &mut self.label,
+                auto_length,
+                context_size,
+                axis,
+                cross_length,
+            );
+        };
+
+        match axis {
+            Axis::Horizontal => {
+                let icon_length = ctx.compute_length(
+                    icon,
+                    LenReq::MaxContent.into(),
+                    context_size,
+                    axis,
+                    cross_length,
+                );
+                let gap = self.icon_gap;
+                let label_req = len_req.reduce(icon_length.saturating_add(gap));
+                let label_length = ctx.compute_length(
+                    &mut self.label,
+                    label_req.into(),
+                    context_size,
+                    axis,
+                    cross_length,
+                );
+                label_length.saturating_add(icon_length).saturating_add(gap)
+            }
+            Axis::Vertical => {
+                let label_length = ctx.compute_length(
+                    &mut self.label,
+                    auto_length,
+                    context_size,
+                    axis,
+                    cross_length,
+                );
+                let icon_length =
+                    ctx.compute_length(icon, auto_length, context_size, axis, cross_length);
+                label_length.max(icon_length)
+            }
+        }
     }
 
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
-        let label_size = ctx.compute_size(&mut self.label, SizeDef::fit(size), size.into());
-        ctx.run_layout(&mut self.label, label_size);
+        let Some(icon) = self.icon.as_mut() else {
+            let label_size = ctx.compute_size(&mut self.label, SizeDef::fit(size), size.into());
+            ctx.run_layout(&mut self.label, label_size);
 
-        let label_origin = ((size - label_size).to_vec2() * 0.5).to_point();
-        ctx.place_child(&mut self.label, label_origin);
+            let label_origin = ((size - label_size).to_vec2() * 0.5).to_point();
+            ctx.place_child(&mut self.label, label_origin);
+            ctx.derive_baselines(&self.label);
+            return;
+        };
+
+        let gap = self.icon_gap.get().max(0.0);
+        let icon_size = ctx.compute_size(icon, SizeDef::fit(size), size.into());
+        let label_space = Size::new((size.width - icon_size.width - gap).max(0.0), size.height);
+        let label_size = ctx.compute_size(
+            &mut self.label,
+            SizeDef::fit(label_space),
+            label_space.into(),
+        );
+        ctx.run_layout(&mut self.label, label_size);
+        ctx.run_layout(icon, icon_size);
+
+        let content_width = label_size.width + gap + icon_size.width;
+        let start_x = (size.width - content_width) * 0.5;
+        let (label_x, icon_x) = match self.icon_position {
+            ButtonIconPosition::Left => (start_x + icon_size.width + gap, start_x),
+            ButtonIconPosition::Right => (start_x, start_x + label_size.width + gap),
+        };
+        let label_y = (size.height - label_size.height) * 0.5;
+        let icon_y = (size.height - icon_size.height) * 0.5;
+        ctx.place_child(&mut self.label, Point::new(label_x, label_y));
+        ctx.place_child(icon, Point::new(icon_x, icon_y));
         ctx.derive_baselines(&self.label);
     }
 
@@ -389,7 +529,10 @@ impl Widget for Button {
     }
 
     fn children_ids(&self) -> ChildrenIds {
-        ChildrenIds::from_slice(&[self.label.id()])
+        match &self.icon {
+            Some(icon) => ChildrenIds::from_slice(&[self.label.id(), icon.id()]),
+            None => ChildrenIds::from_slice(&[self.label.id()]),
+        }
     }
 
     fn propagates_pointer_interaction(&self) -> bool {
@@ -398,5 +541,50 @@ impl Widget for Button {
 
     fn accepts_focus(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use xilem::masonry::widgets::Label;
+
+    fn test_colors() -> StatefulButtonColors {
+        let state = ButtonStateColors::new(
+            xilem::Color::TRANSPARENT,
+            xilem::Color::TRANSPARENT,
+            xilem::Color::BLACK,
+        );
+        StatefulButtonColors::new(state, state, state, state)
+    }
+
+    #[test]
+    fn defaults_to_no_icon_and_left_position() {
+        let button = Button::new(
+            Label::new("Label").prepare().erased(),
+            test_colors(),
+            Length::px(8.0),
+            Length::px(1.0),
+        );
+        assert!(button.icon.is_none());
+        assert_eq!(button.icon_position, ButtonIconPosition::Left);
+        assert_eq!(button.icon_gap, Length::ZERO);
+    }
+
+    #[test]
+    fn builder_options_preserve_icon_configuration() {
+        let button = Button::new(
+            Label::new("Label").prepare().erased(),
+            test_colors(),
+            Length::px(8.0),
+            Length::px(1.0),
+        )
+        .icon(Label::new("Icon").prepare().erased())
+        .icon_position(ButtonIconPosition::Right)
+        .icon_gap(Length::px(6.0));
+        assert!(button.icon.is_some());
+        assert_eq!(button.icon_position, ButtonIconPosition::Right);
+        assert_eq!(button.icon_gap, Length::px(6.0));
+        assert_eq!(button.children_ids().len(), 2);
     }
 }

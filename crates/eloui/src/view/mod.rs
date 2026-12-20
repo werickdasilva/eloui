@@ -24,7 +24,9 @@ pub use alert_banner::{
 };
 pub use avatar::{AvatarColors, AvatarSize, AvatarSizeStyle, AvatarTheme, AvatarView, avatar};
 pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge};
-pub use button::{ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button};
+pub use button::{
+    ButtonIconPosition, ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button,
+};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
 pub use icon::{IconView, icon};

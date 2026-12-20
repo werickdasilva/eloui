@@ -1,21 +1,25 @@
 //! Themed button view.
 
-use std::{marker::PhantomData, sync::Arc};
+use std::{any::Any, marker::PhantomData, sync::Arc};
 
 use super::color::darken;
+pub use crate::widgets::ButtonIconPosition;
 use crate::{
     theme::{
-        Color, ColorScheme, ComponentTheme, FocusRing, TextTheme, TextVariant, ThemeData,
+        Color, ColorScheme, ComponentTheme, FocusRing, Spacing, TextTheme, TextVariant, ThemeData,
         focus_ring, resolve_component,
     },
     widgets::{Button, ButtonStateColors, StatefulButtonColors},
 };
 use xilem::{
-    Pod, ViewCtx,
+    AnyWidgetView, Pod, ViewCtx, WidgetView,
     core::{MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker},
     masonry::{
-        core::ArcStr, layout::Length, parley::LineHeight, properties::Padding,
-        widgets::Label as MasonryLabel,
+        core::{ArcStr, Widget, WidgetMut},
+        layout::Length,
+        parley::LineHeight,
+        properties::Padding,
+        widgets::{Label as MasonryLabel, Passthrough},
     },
     style::Style,
     view::label,
@@ -119,6 +123,8 @@ pub struct ButtonTheme {
     pub corner_radius: Length,
     /// Border width.
     pub border_width: Length,
+    /// Gap between an optional icon and the label.
+    pub icon_gap: Length,
     /// Small button metrics.
     pub small: ButtonSizeStyle,
     /// Medium button metrics.
@@ -221,6 +227,7 @@ impl ButtonTheme {
             disabled,
         );
 
+        let spacing = Spacing::default();
         Self {
             primary,
             secondary,
@@ -231,6 +238,7 @@ impl ButtonTheme {
             label_style: TextTheme::from_color_scheme(scheme).style(TextVariant::LabelLarge),
             corner_radius: Length::px(8.0),
             border_width: Length::px(1.0),
+            icon_gap: Length::px(spacing.sm),
             small: ButtonSizeStyle {
                 text_size: 12.0,
                 line_height: 16.0,
@@ -258,6 +266,7 @@ impl ButtonTheme {
         let spacing = theme.spacing();
         button.label_style = theme.text_style(TextVariant::LabelLarge);
         button.corner_radius = Length::px(theme.radius().lg);
+        button.icon_gap = Length::px(spacing.sm);
         button.small.padding_vertical = Length::px(spacing.xs);
         button.small.padding_horizontal = Length::px(spacing.sm);
         button.medium.padding_vertical = Length::px(spacing.sm);
@@ -294,6 +303,8 @@ pub fn button<State: 'static, Action: 'static>(
         variant: ButtonVariant::Primary,
         size: ButtonSize::Medium,
         label: label.into(),
+        icon: None,
+        icon_position: ButtonIconPosition::Left,
         on_press: None,
         disabled: false,
         theme: None,
@@ -309,6 +320,8 @@ pub struct ButtonView<State: 'static, Action: 'static> {
     variant: ButtonVariant,
     size: ButtonSize,
     label: ArcStr,
+    icon: Option<Arc<AnyWidgetView<State, Action>>>,
+    icon_position: ButtonIconPosition,
     on_press: Option<PressCallback<State, Action>>,
     disabled: bool,
     theme: Option<ButtonTheme>,
@@ -370,6 +383,24 @@ impl<State: 'static, Action: 'static> ButtonView<State, Action> {
         self
     }
 
+    /// Sets an optional icon view shown next to the label.
+    ///
+    /// The icon keeps its own color and size. For a consistent look, style it
+    /// to match the button's variant foreground color.
+    pub fn icon(mut self, icon: impl WidgetView<State, Action>) -> Self {
+        self.icon = Some(Arc::from(icon.boxed()));
+        self
+    }
+
+    /// Sets the horizontal placement of the icon relative to the label.
+    ///
+    /// Defaults to [`ButtonIconPosition::Left`]. Has no effect when no icon is
+    /// set.
+    pub fn icon_position(mut self, position: ButtonIconPosition) -> Self {
+        self.icon_position = position;
+        self
+    }
+
     /// Sets whether the button is disabled.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
@@ -406,11 +437,82 @@ impl<State: 'static, Action: 'static> ButtonView<State, Action> {
 
 /// Use a distinctive number here to catch message-routing bugs.
 const LABEL_VIEW_ID: ViewId = ViewId::new(0xb7a1_e3d5);
+const ICON_VIEW_ID: ViewId = ViewId::new(0xb7a1_e3d6);
 
 /// The resolved state retained by a [`ButtonView`] between rebuilds.
 pub struct ButtonViewState {
     theme: ButtonTheme,
     focus_ring: FocusRing,
+    icon_state: Option<Box<dyn Any>>,
+}
+
+fn rebuild_icon_inner<V, State: 'static, Action: 'static>(
+    current: &V,
+    prev: &V,
+    state_any: &mut Box<dyn Any>,
+    ctx: &mut ViewCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+    app_state: &mut State,
+) where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        current.rebuild(
+            prev,
+            inner_state,
+            ctx,
+            child.downcast::<Passthrough>(),
+            app_state,
+        );
+    } else {
+        let (_, mut fresh_state) = current.build(ctx, app_state);
+        current.rebuild(
+            prev,
+            &mut fresh_state,
+            ctx,
+            child.downcast::<Passthrough>(),
+            app_state,
+        );
+        *state_any = Box::new(fresh_state);
+    }
+}
+
+fn teardown_icon_inner<V, State: 'static, Action: 'static>(
+    view: &V,
+    state_any: &mut Box<dyn Any>,
+    ctx: &mut ViewCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+) where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        view.teardown(inner_state, ctx, child.downcast::<Passthrough>());
+    }
+}
+
+fn message_icon_inner<V, State: 'static, Action: 'static>(
+    view: &V,
+    state_any: &mut Box<dyn Any>,
+    message: &mut MessageCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+    app_state: &mut State,
+) -> MessageResult<Action>
+where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        view.message(
+            inner_state,
+            message,
+            child.downcast::<Passthrough>(),
+            app_state,
+        )
+    } else {
+        MessageResult::Nop
+    }
 }
 
 impl<State: 'static, Action: 'static> ViewMarker for ButtonView<State, Action> {}
@@ -426,14 +528,26 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
             self.styled_label(&theme).build(ctx, app_state)
         });
 
-        let widget = Button::new(
+        let mut widget = Button::new(
             label_element.new_widget.erased(),
             self.variant.colors(&theme),
             theme.corner_radius,
             theme.border_width,
         )
+        .icon_position(self.icon_position)
+        .icon_gap(theme.icon_gap)
         .focus_ring(focus_ring)
         .disabled(self.disabled);
+
+        let icon_state: Option<Box<dyn Any>> = match &self.icon {
+            Some(icon) => {
+                let (icon_element, icon_state) =
+                    ctx.with_id(ICON_VIEW_ID, |ctx| icon.build(ctx, app_state));
+                widget = widget.icon(icon_element.new_widget.erased());
+                Some(Box::new(icon_state))
+            }
+            None => None,
+        };
 
         let element = ctx.with_action_widget(|ctx| {
             let mut pod = ctx.create_pod(widget);
@@ -443,7 +557,14 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
             pod
         });
 
-        (element, ButtonViewState { theme, focus_ring })
+        (
+            element,
+            ButtonViewState {
+                theme,
+                focus_ring,
+                icon_state,
+            },
+        )
     }
 
     fn rebuild(
@@ -465,6 +586,10 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
         if theme_changed {
             Button::set_corner_radius(&mut element, theme.corner_radius);
             Button::set_border_width(&mut element, theme.border_width);
+            Button::set_icon_gap(&mut element, theme.icon_gap);
+        }
+        if self.icon_position != prev.icon_position {
+            Button::set_icon_position(&mut element, self.icon_position);
         }
         if focus_ring != view_state.focus_ring {
             Button::set_focus_ring(&mut element, focus_ring);
@@ -489,6 +614,43 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
             );
         });
 
+        match (&self.icon, &prev.icon) {
+            (Some(icon), Some(prev_icon)) => {
+                let mut icon_state = view_state
+                    .icon_state
+                    .take()
+                    .expect("button icon state missing");
+                let child = Button::icon_mut(&mut element).expect("button icon child missing");
+                ctx.with_id(ICON_VIEW_ID, |ctx| {
+                    rebuild_icon_inner(
+                        &**icon,
+                        &**prev_icon,
+                        &mut icon_state,
+                        ctx,
+                        child,
+                        app_state,
+                    );
+                });
+                view_state.icon_state = Some(icon_state);
+            }
+            (Some(icon), None) => {
+                let (icon_element, icon_state) =
+                    ctx.with_id(ICON_VIEW_ID, |ctx| icon.build(ctx, app_state));
+                Button::set_icon(&mut element, icon_element.new_widget.erased());
+                view_state.icon_state = Some(Box::new(icon_state));
+            }
+            (None, Some(prev_icon)) => {
+                if let Some(mut icon_state) = view_state.icon_state.take() {
+                    let child = Button::icon_mut(&mut element).expect("button icon child missing");
+                    ctx.with_id(ICON_VIEW_ID, |ctx| {
+                        teardown_icon_inner(&**prev_icon, &mut icon_state, ctx, child);
+                    });
+                }
+                Button::remove_icon(&mut element);
+            }
+            (None, None) => {}
+        }
+
         view_state.theme = theme;
         view_state.focus_ring = focus_ring;
     }
@@ -508,6 +670,14 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
                 Button::label_mut(&mut element).downcast(),
             );
         });
+        if let Some(icon) = &self.icon
+            && let Some(mut icon_state) = view_state.icon_state.take()
+        {
+            let child = Button::icon_mut(&mut element).expect("button icon child missing");
+            ctx.with_id(ICON_VIEW_ID, |ctx| {
+                teardown_icon_inner(&**icon, &mut icon_state, ctx, child);
+            });
+        }
         ctx.teardown_action_source(element);
     }
 
@@ -528,6 +698,16 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
                     Button::label_mut(&mut element).downcast(),
                     app_state,
                 )
+            }
+            Some(ICON_VIEW_ID) => {
+                let Some(icon) = &self.icon else {
+                    return MessageResult::Nop;
+                };
+                let Some(icon_state) = view_state.icon_state.as_mut() else {
+                    return MessageResult::Nop;
+                };
+                let child = Button::icon_mut(&mut element).expect("button icon child missing");
+                message_icon_inner(&**icon, icon_state, message, child, app_state)
             }
             Some(_) => MessageResult::Nop,
             None => match message.take_message::<xilem::masonry::widgets::ButtonPress>() {
@@ -604,5 +784,27 @@ mod tests {
             button.primary.normal.foreground,
             data.color(ColorRole::OnPrimary)
         );
+        assert_eq!(button.icon_gap, Length::px(data.spacing().sm));
+    }
+
+    #[test]
+    fn button_defaults_to_no_icon_and_left_position() {
+        let view: ButtonView<(), ()> = button("Save");
+        assert!(view.icon.is_none());
+        assert_eq!(view.icon_position, ButtonIconPosition::Left);
+        assert_eq!(ButtonIconPosition::default(), ButtonIconPosition::Left);
+        assert_eq!(
+            ButtonTheme::default().icon_gap,
+            Length::px(Spacing::default().sm)
+        );
+    }
+
+    #[test]
+    fn button_icon_builders_preserve_values() {
+        let view: ButtonView<(), ()> = button("Save")
+            .icon(label("icon"))
+            .icon_position(ButtonIconPosition::Right);
+        assert!(view.icon.is_some());
+        assert_eq!(view.icon_position, ButtonIconPosition::Right);
     }
 }

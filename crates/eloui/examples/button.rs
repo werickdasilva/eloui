@@ -6,14 +6,46 @@
 //! cargo run -p eloui --example button
 //! ```
 
-use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{ButtonSize, button, text};
+use std::sync::Arc;
+
+use eloui::theme::{Color, ColorRole, TextVariant, ThemeData, ThemeStore};
+use eloui::view::{ButtonIconPosition, ButtonSize, button, icon, text};
+use eloui_icon::{IconSource, usvg};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
 use xilem::view::{CrossAxisAlignment, flex_col, flex_row, portal};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum DemoIcon {
+    Plus,
+    ArrowRight,
+    Check,
+}
+
+impl IconSource for DemoIcon {
+    type CacheKey = Self;
+
+    fn cache_key(&self) -> Self {
+        *self
+    }
+
+    fn build_tree(&self, color: [u8; 4]) -> Arc<usvg::Tree> {
+        let [r, g, b, a] = color;
+        let path = match self {
+            Self::Plus => "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z",
+            Self::ArrowRight => "M12.3 5.3 19 12l-6.7 6.7-1.4-1.4 4.3-4.3H5v-2h10.2l-4.3-4.3z",
+            Self::Check => "M9.55 17.55 4 12l1.4-1.4 4.15 4.15L18.6 5.7 20 7.1z",
+        };
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="rgb({r},{g},{b})" fill-opacity="{}" d="{path}"/></svg>"#,
+            f32::from(a) / 255.0
+        );
+        Arc::new(usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("valid demo SVG"))
+    }
+}
 
 struct AppState {
     theme: ThemeStore,
@@ -94,6 +126,37 @@ fn callback_section() -> impl WidgetView<AppState> + use<> {
     .gap(Length::px(8.0))
 }
 
+fn icon_section(on_primary: Color, on_surface: Color) -> impl WidgetView<AppState> + use<> {
+    flex_col((
+        text("Icons")
+            .variant(TextVariant::TitleMedium)
+            .color_role(ColorRole::Primary),
+        flex_row((
+            button("Add").on_press(increment).icon(
+                icon(DemoIcon::Plus)
+                    .size(Length::px(18.0))
+                    .color(on_primary),
+            ),
+            button("Next")
+                .on_press(increment)
+                .icon_position(ButtonIconPosition::Right)
+                .icon(
+                    icon(DemoIcon::ArrowRight)
+                        .size(Length::px(18.0))
+                        .color(on_primary),
+                ),
+            button("Done").on_press(increment).outline().icon(
+                icon(DemoIcon::Check)
+                    .size(Length::px(18.0))
+                    .color(on_surface),
+            ),
+        ))
+        .gap(Length::px(8.0)),
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Start)
+    .gap(Length::px(8.0))
+}
+
 fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
     let theme = state.theme.current();
     let spacing = *theme.spacing();
@@ -104,6 +167,8 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         "Switch to dark theme"
     };
     let count = state.count;
+    let on_primary = theme.color(ColorRole::OnPrimary);
+    let on_surface = theme.color(ColorRole::OnSurface);
 
     let content = flex_col((
         text("eloui Button")
@@ -116,6 +181,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         variant_section(),
         size_section(),
         callback_section(),
+        icon_section(on_primary, on_surface),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Stretch)
     .gap(Length::px(spacing.md))

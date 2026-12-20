@@ -20,7 +20,7 @@ mod tooltip;
 pub use alert_banner::{AlertBanner, AlertBannerColors};
 pub use avatar::{Avatar, AvatarColors};
 pub use badge::{Badge, BadgeColors};
-pub use button::{Button, ButtonStateColors, StatefulButtonColors};
+pub use button::{Button, ButtonIconPosition, ButtonStateColors, StatefulButtonColors};
 pub use checkbox::{Checkbox, CheckboxToggled};
 pub(crate) use focus_ring::{paint_focus_ring, paint_focus_ring_when};
 pub use overlay::{Overlay, OverlayAlign, OverlayPlacement, OverlaySide};
