@@ -32,10 +32,13 @@ pub enum TagAction {
 /// A compact interactive tag.
 ///
 /// The higher-level [`TagView`](crate::view::TagView) creates this widget and
-/// supplies its label, state colors and metrics. The widget paints the tag
-/// itself and reserves a trailing close zone when it is closable.
+/// supplies its label, optional leading icon, state colors and metrics. The
+/// widget paints the tag itself and reserves a trailing close zone when it is
+/// closable.
 pub struct Tag {
     content: WidgetPod<dyn Widget>,
+    icon: Option<WidgetPod<dyn Widget>>,
+    icon_gap: Length,
     selected: bool,
     colors: StatefulButtonColors,
     selected_colors: StatefulButtonColors,
@@ -55,6 +58,8 @@ impl Tag {
     ) -> Self {
         Self {
             content: content.erased().to_pod(),
+            icon: None,
+            icon_gap: Length::ZERO,
             selected: false,
             colors,
             selected_colors,
@@ -64,6 +69,18 @@ impl Tag {
             focus_ring: FocusRing::default(),
             disabled: false,
         }
+    }
+
+    /// Sets an optional leading icon child shown before the content.
+    pub fn icon(mut self, icon: NewWidget<dyn Widget>) -> Self {
+        self.icon = Some(icon.to_pod());
+        self
+    }
+
+    /// Sets the gap between the leading icon and the content.
+    pub fn icon_gap(mut self, gap: Length) -> Self {
+        self.icon_gap = gap;
+        self
     }
 
     /// Sets whether the tag is selected.
@@ -102,6 +119,32 @@ impl Tag {
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
+    }
+
+    /// Replaces the leading icon child, or adds one when the tag has no icon.
+    pub fn set_icon(this: &mut WidgetMut<'_, Self>, icon: NewWidget<dyn Widget>) {
+        let icon = icon.to_pod();
+        if let Some(old_icon) = this.widget.icon.replace(icon) {
+            this.ctx.remove_child(old_icon);
+        }
+        this.ctx.children_changed();
+    }
+
+    /// Removes the leading icon child, if present.
+    pub fn remove_icon(this: &mut WidgetMut<'_, Self>) {
+        if let Some(icon) = this.widget.icon.take() {
+            this.ctx.remove_child(icon);
+            this.ctx.children_changed();
+        }
+    }
+
+    /// Updates the gap between the leading icon and content at runtime.
+    pub fn set_icon_gap(this: &mut WidgetMut<'_, Self>, gap: Length) {
+        if this.widget.icon_gap == gap {
+            return;
+        }
+        this.widget.icon_gap = gap;
+        this.ctx.request_layout();
     }
 
     /// Updates the tag colors at runtime.
@@ -178,6 +221,12 @@ impl Tag {
     /// Returns a mutable reference to the content child.
     pub fn content_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, dyn Widget> {
         this.ctx.get_mut(&mut this.widget.content)
+    }
+
+    /// Returns a mutable reference to the leading icon child, if present.
+    pub fn icon_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> Option<WidgetMut<'t, dyn Widget>> {
+        let icon = this.widget.icon.as_mut()?;
+        Some(this.ctx.get_mut(icon))
     }
 
     fn state_colors(
@@ -305,6 +354,9 @@ impl Widget for Tag {
 
     fn register_children(&mut self, ctx: &mut RegisterCtx<'_>) {
         ctx.register_child(&mut self.content);
+        if let Some(icon) = &mut self.icon {
+            ctx.register_child(icon);
+        }
     }
 
     fn measure(
@@ -316,20 +368,64 @@ impl Widget for Tag {
         cross_length: Option<Length>,
     ) -> Length {
         let close_zone = self.close_zone;
-        let auto_length = len_req.reduce(close_zone).into();
+        let available = len_req.reduce(close_zone);
+        let auto_length = available.into();
         let cross_length = if axis == Axis::Vertical {
             cross_length.map(|length| length.saturating_sub(close_zone))
         } else {
             cross_length
         };
         let context_size = LayoutSize::maybe(axis.cross(), cross_length);
-        let measured = ctx.compute_length(
-            &mut self.content,
-            auto_length,
-            context_size,
-            axis,
-            cross_length,
-        );
+        let Some(icon) = self.icon.as_mut() else {
+            let measured = ctx.compute_length(
+                &mut self.content,
+                auto_length,
+                context_size,
+                axis,
+                cross_length,
+            );
+            return if axis == Axis::Horizontal {
+                measured.saturating_add(close_zone)
+            } else {
+                measured
+            };
+        };
+
+        let measured = match axis {
+            Axis::Horizontal => {
+                let icon_length = ctx.compute_length(
+                    icon,
+                    LenReq::MaxContent.into(),
+                    context_size,
+                    axis,
+                    cross_length,
+                );
+                let gap = self.icon_gap;
+                let content_req = available.reduce(icon_length.saturating_add(gap));
+                let content_length = ctx.compute_length(
+                    &mut self.content,
+                    content_req.into(),
+                    context_size,
+                    axis,
+                    cross_length,
+                );
+                content_length
+                    .saturating_add(icon_length)
+                    .saturating_add(gap)
+            }
+            Axis::Vertical => {
+                let content_length = ctx.compute_length(
+                    &mut self.content,
+                    auto_length,
+                    context_size,
+                    axis,
+                    cross_length,
+                );
+                let icon_length =
+                    ctx.compute_length(icon, auto_length, context_size, axis, cross_length);
+                content_length.max(icon_length)
+            }
+        };
 
         if axis == Axis::Horizontal {
             measured.saturating_add(close_zone)
@@ -341,13 +437,37 @@ impl Widget for Tag {
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
         let content_w = (size.width - self.close_zone.get()).max(0.0);
         let inner = Size::new(content_w, size.height);
-        let content_size = ctx.compute_size(&mut self.content, SizeDef::fit(inner), inner.into());
+        let Some(icon) = self.icon.as_mut() else {
+            let content_size =
+                ctx.compute_size(&mut self.content, SizeDef::fit(inner), inner.into());
+            ctx.run_layout(&mut self.content, content_size);
+
+            let x = (content_w - content_size.width) * 0.5;
+            let y = (size.height - content_size.height) * 0.5;
+            ctx.place_child(&mut self.content, Point::new(x, y));
+            ctx.derive_baselines(&self.content);
+            return;
+        };
+
+        let gap = self.icon_gap.get().max(0.0);
+        let icon_size = ctx.compute_size(icon, SizeDef::fit(inner), inner.into());
+        let content_space = Size::new((content_w - icon_size.width - gap).max(0.0), size.height);
+        let content_size = ctx.compute_size(
+            &mut self.content,
+            SizeDef::fit(content_space),
+            content_space.into(),
+        );
         ctx.run_layout(&mut self.content, content_size);
+        ctx.run_layout(icon, icon_size);
 
-        let x = (content_w - content_size.width) * 0.5;
-        let y = (size.height - content_size.height) * 0.5;
-        ctx.place_child(&mut self.content, Point::new(x, y));
-
+        let group_width = icon_size.width + gap + content_size.width;
+        let start_x = (content_w - group_width) * 0.5;
+        let icon_x = start_x;
+        let content_x = start_x + icon_size.width + gap;
+        let content_y = (size.height - content_size.height) * 0.5;
+        let icon_y = (size.height - icon_size.height) * 0.5;
+        ctx.place_child(icon, Point::new(icon_x, icon_y));
+        ctx.place_child(&mut self.content, Point::new(content_x, content_y));
         ctx.derive_baselines(&self.content);
     }
 
@@ -452,7 +572,10 @@ impl Widget for Tag {
     }
 
     fn children_ids(&self) -> ChildrenIds {
-        ChildrenIds::from_slice(&[self.content.id()])
+        match &self.icon {
+            Some(icon) => ChildrenIds::from_slice(&[self.content.id(), icon.id()]),
+            None => ChildrenIds::from_slice(&[self.content.id()]),
+        }
     }
 
     fn propagates_pointer_interaction(&self) -> bool {
@@ -461,5 +584,45 @@ impl Widget for Tag {
 
     fn accepts_focus(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use xilem::masonry::widgets::Label;
+
+    fn test_colors() -> StatefulButtonColors {
+        let state = ButtonStateColors::new(
+            xilem::Color::TRANSPARENT,
+            xilem::Color::TRANSPARENT,
+            xilem::Color::BLACK,
+        );
+        StatefulButtonColors::new(state, state, state, state)
+    }
+
+    #[test]
+    fn defaults_to_no_icon() {
+        let tag = Tag::new(
+            Label::new("Tag").prepare().erased(),
+            test_colors(),
+            test_colors(),
+        );
+        assert!(tag.icon.is_none());
+        assert_eq!(tag.icon_gap, Length::ZERO);
+    }
+
+    #[test]
+    fn builder_options_preserve_icon_configuration() {
+        let tag = Tag::new(
+            Label::new("Tag").prepare().erased(),
+            test_colors(),
+            test_colors(),
+        )
+        .icon(Label::new("Icon").prepare().erased())
+        .icon_gap(Length::px(4.0));
+        assert!(tag.icon.is_some());
+        assert_eq!(tag.icon_gap, Length::px(4.0));
+        assert_eq!(tag.children_ids().len(), 2);
     }
 }

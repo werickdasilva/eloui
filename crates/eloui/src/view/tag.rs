@@ -1,6 +1,6 @@
 //! Themed tag view.
 
-use std::{marker::PhantomData, sync::Arc};
+use std::{any::Any, marker::PhantomData, sync::Arc};
 
 use super::color::darken;
 use crate::{
@@ -11,9 +11,14 @@ use crate::{
     widgets::{ButtonStateColors, StatefulButtonColors, Tag as LowLevelTag, TagAction},
 };
 use xilem::{
-    Pod, ViewCtx,
+    AnyWidgetView, Pod, ViewCtx, WidgetView,
     core::{MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker},
-    masonry::{core::ArcStr, layout::Length, parley::LineHeight, widgets::Label as MasonryLabel},
+    masonry::{
+        core::{ArcStr, Widget, WidgetMut},
+        layout::Length,
+        parley::LineHeight,
+        widgets::{Label as MasonryLabel, Passthrough},
+    },
     style::{Padding, Style},
     view::label,
 };
@@ -37,6 +42,8 @@ pub struct TagTheme {
     pub corner_radius: Length,
     /// Border width of the tag.
     pub border_width: Length,
+    /// Gap between an optional leading icon and the label.
+    pub icon_gap: Length,
     /// Width reserved for the trailing close affordance when closable.
     pub close_zone: Length,
 }
@@ -93,6 +100,7 @@ impl TagTheme {
             padding: Padding::from_vh(Length::px(spacing.xs), Length::px(spacing.sm)),
             corner_radius: Length::px(radius.md),
             border_width: Length::px(1.0),
+            icon_gap: Length::px(spacing.xs),
             close_zone: Length::px(spacing.lg),
         }
     }
@@ -105,6 +113,7 @@ impl TagTheme {
         tag.label_style = data.text_style(TextVariant::LabelMedium);
         tag.padding = Padding::from_vh(Length::px(spacing.xs), Length::px(spacing.sm));
         tag.corner_radius = Length::px(radius.md);
+        tag.icon_gap = Length::px(spacing.xs);
         tag.close_zone = Length::px(spacing.lg);
         tag
     }
@@ -129,12 +138,14 @@ type TagCallback<State, Action> = Arc<dyn Fn(&mut State) -> Action + Send + Sync
 /// Creates a themed, interactive tag with a short text label.
 ///
 /// Use [`TagView::selected`] for a controlled selected state,
-/// [`TagView::closable`] with [`TagView::on_close`] for a trailing close
-/// affordance, [`TagView::on_click`] for body activation and
-/// [`TagView::theme`] to override the ambient theme.
+/// [`TagView::icon`] for an optional leading icon, [`TagView::closable`] with
+/// [`TagView::on_close`] for a trailing close affordance,
+/// [`TagView::on_click`] for body activation and [`TagView::theme`] to override
+/// the ambient theme.
 pub fn tag<State: 'static, Action: 'static>(text: impl Into<ArcStr>) -> TagView<State, Action> {
     TagView {
         text: text.into(),
+        icon: None,
         selected: false,
         closable: false,
         on_click: None,
@@ -149,6 +160,7 @@ pub fn tag<State: 'static, Action: 'static>(text: impl Into<ArcStr>) -> TagView<
 #[must_use = "View values do nothing unless provided to Xilem."]
 pub struct TagView<State: 'static, Action: 'static> {
     text: ArcStr,
+    icon: Option<Arc<AnyWidgetView<State, Action>>>,
     selected: bool,
     closable: bool,
     on_click: Option<TagCallback<State, Action>>,
@@ -162,6 +174,15 @@ impl<State: 'static, Action: 'static> TagView<State, Action> {
     /// Sets whether the tag is selected.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
+        self
+    }
+
+    /// Sets an optional leading icon view shown before the label.
+    ///
+    /// The icon keeps its own color and size. For a consistent look, style it
+    /// to match the tag's foreground color for the current state.
+    pub fn icon(mut self, icon: impl WidgetView<State, Action>) -> Self {
+        self.icon = Some(Arc::from(icon.boxed()));
         self
     }
 
@@ -235,11 +256,82 @@ impl<State: 'static, Action: 'static> TagView<State, Action> {
 
 /// Use a distinctive number here to catch message-routing bugs.
 const LABEL_VIEW_ID: ViewId = ViewId::new(0x7a63_c0de);
+const ICON_VIEW_ID: ViewId = ViewId::new(0x7a63_c0df);
 
 /// The resolved state retained by a [`TagView`] between rebuilds.
 pub struct TagViewState {
     theme: TagTheme,
     focus_ring: FocusRing,
+    icon_state: Option<Box<dyn Any>>,
+}
+
+fn rebuild_icon_inner<V, State: 'static, Action: 'static>(
+    current: &V,
+    prev: &V,
+    state_any: &mut Box<dyn Any>,
+    ctx: &mut ViewCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+    app_state: &mut State,
+) where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        current.rebuild(
+            prev,
+            inner_state,
+            ctx,
+            child.downcast::<Passthrough>(),
+            app_state,
+        );
+    } else {
+        let (_, mut fresh_state) = current.build(ctx, app_state);
+        current.rebuild(
+            prev,
+            &mut fresh_state,
+            ctx,
+            child.downcast::<Passthrough>(),
+            app_state,
+        );
+        *state_any = Box::new(fresh_state);
+    }
+}
+
+fn teardown_icon_inner<V, State: 'static, Action: 'static>(
+    view: &V,
+    state_any: &mut Box<dyn Any>,
+    ctx: &mut ViewCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+) where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        view.teardown(inner_state, ctx, child.downcast::<Passthrough>());
+    }
+}
+
+fn message_icon_inner<V, State: 'static, Action: 'static>(
+    view: &V,
+    state_any: &mut Box<dyn Any>,
+    message: &mut MessageCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+    app_state: &mut State,
+) -> MessageResult<Action>
+where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        view.message(
+            inner_state,
+            message,
+            child.downcast::<Passthrough>(),
+            app_state,
+        )
+    } else {
+        MessageResult::Nop
+    }
 }
 
 impl<State: 'static, Action: 'static> ViewMarker for TagView<State, Action> {}
@@ -256,7 +348,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
             self.styled_label(&theme, color).build(ctx, app_state)
         });
 
-        let widget = LowLevelTag::new(
+        let mut widget = LowLevelTag::new(
             label_element.new_widget.erased(),
             theme.colors,
             theme.selected_colors,
@@ -264,6 +356,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
         .selected(self.selected)
         .corner_radius(theme.corner_radius)
         .border_width(theme.border_width)
+        .icon_gap(theme.icon_gap)
         .close_zone(if self.closable {
             theme.close_zone
         } else {
@@ -272,6 +365,16 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
         .focus_ring(focus_ring)
         .disabled(self.disabled);
 
+        let icon_state: Option<Box<dyn Any>> = match &self.icon {
+            Some(icon) => {
+                let (icon_element, icon_state) =
+                    ctx.with_id(ICON_VIEW_ID, |ctx| icon.build(ctx, app_state));
+                widget = widget.icon(icon_element.new_widget.erased());
+                Some(Box::new(icon_state))
+            }
+            None => None,
+        };
+
         let element = ctx.with_action_widget(|ctx| {
             let mut pod = ctx.create_pod(widget);
             pod.new_widget.options.disabled = self.disabled;
@@ -279,7 +382,14 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
             pod
         });
 
-        (element, TagViewState { theme, focus_ring })
+        (
+            element,
+            TagViewState {
+                theme,
+                focus_ring,
+                icon_state,
+            },
+        )
     }
 
     fn rebuild(
@@ -298,6 +408,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
         if theme_changed {
             LowLevelTag::set_colors(&mut element, theme.colors, theme.selected_colors);
             LowLevelTag::set_metrics(&mut element, theme.corner_radius, theme.border_width);
+            LowLevelTag::set_icon_gap(&mut element, theme.icon_gap);
             if theme.padding != previous_theme.padding {
                 element.insert_prop(theme.padding);
             }
@@ -337,6 +448,44 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
             );
         });
 
+        match (&self.icon, &prev.icon) {
+            (Some(icon), Some(prev_icon)) => {
+                let mut icon_state = view_state
+                    .icon_state
+                    .take()
+                    .expect("tag icon state missing");
+                let child = LowLevelTag::icon_mut(&mut element).expect("tag icon child missing");
+                ctx.with_id(ICON_VIEW_ID, |ctx| {
+                    rebuild_icon_inner(
+                        &**icon,
+                        &**prev_icon,
+                        &mut icon_state,
+                        ctx,
+                        child,
+                        app_state,
+                    );
+                });
+                view_state.icon_state = Some(icon_state);
+            }
+            (Some(icon), None) => {
+                let (icon_element, icon_state) =
+                    ctx.with_id(ICON_VIEW_ID, |ctx| icon.build(ctx, app_state));
+                LowLevelTag::set_icon(&mut element, icon_element.new_widget.erased());
+                view_state.icon_state = Some(Box::new(icon_state));
+            }
+            (None, Some(prev_icon)) => {
+                if let Some(mut icon_state) = view_state.icon_state.take() {
+                    let child =
+                        LowLevelTag::icon_mut(&mut element).expect("tag icon child missing");
+                    ctx.with_id(ICON_VIEW_ID, |ctx| {
+                        teardown_icon_inner(&**prev_icon, &mut icon_state, ctx, child);
+                    });
+                }
+                LowLevelTag::remove_icon(&mut element);
+            }
+            (None, None) => {}
+        }
+
         view_state.theme = theme;
         view_state.focus_ring = focus_ring;
     }
@@ -357,6 +506,14 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
                 LowLevelTag::content_mut(&mut element).downcast(),
             );
         });
+        if let Some(icon) = &self.icon
+            && let Some(mut icon_state) = view_state.icon_state.take()
+        {
+            let child = LowLevelTag::icon_mut(&mut element).expect("tag icon child missing");
+            ctx.with_id(ICON_VIEW_ID, |ctx| {
+                teardown_icon_inner(&**icon, &mut icon_state, ctx, child);
+            });
+        }
         ctx.teardown_action_source(element);
     }
 
@@ -378,6 +535,16 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
                     LowLevelTag::content_mut(&mut element).downcast(),
                     app_state,
                 )
+            }
+            Some(ICON_VIEW_ID) => {
+                let Some(icon) = &self.icon else {
+                    return MessageResult::Nop;
+                };
+                let Some(icon_state) = view_state.icon_state.as_mut() else {
+                    return MessageResult::Nop;
+                };
+                let child = LowLevelTag::icon_mut(&mut element).expect("tag icon child missing");
+                message_icon_inner(&**icon, icon_state, message, child, app_state)
             }
             Some(_) => MessageResult::Nop,
             None => match message.take_message::<TagAction>().as_deref() {
@@ -440,7 +607,24 @@ mod tests {
             Padding::from_vh(Length::px(data.spacing().xs), Length::px(data.spacing().sm))
         );
         assert_eq!(theme.corner_radius, Length::px(data.radius().md));
+        assert_eq!(theme.icon_gap, Length::px(data.spacing().xs));
         assert_eq!(theme.close_zone, Length::px(data.spacing().lg));
+    }
+
+    #[test]
+    fn tag_defaults_to_no_icon() {
+        let view: TagView<(), ()> = tag("Rust");
+        assert!(view.icon.is_none());
+        assert_eq!(
+            TagTheme::default().icon_gap,
+            Length::px(Spacing::default().xs)
+        );
+    }
+
+    #[test]
+    fn tag_icon_builder_preserves_value() {
+        let view: TagView<(), ()> = tag("Rust").icon(label("icon"));
+        assert!(view.icon.is_some());
     }
 
     #[test]

@@ -6,8 +6,11 @@
 //! cargo run -p eloui --example tag
 //! ```
 
+use std::sync::Arc;
+
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{button, tag, text};
+use eloui::view::{button, icon, tag, text};
+use eloui_icon::{IconSource, usvg};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
@@ -16,6 +19,35 @@ use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
 
 const FILTERS: [&str; 3] = ["Rust", "Bevy", "Xilem"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum DemoIcon {
+    Check,
+    Star,
+}
+
+impl IconSource for DemoIcon {
+    type CacheKey = Self;
+
+    fn cache_key(&self) -> Self {
+        *self
+    }
+
+    fn build_tree(&self, color: [u8; 4]) -> Arc<usvg::Tree> {
+        let [r, g, b, a] = color;
+        let path = match self {
+            Self::Check => "M9.55 17.55 4 12l1.4-1.4 4.15 4.15L18.6 5.7 20 7.1z",
+            Self::Star => {
+                "M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
+            }
+        };
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="rgb({r},{g},{b})" fill-opacity="{}" d="{path}"/></svg>"#,
+            f32::from(a) / 255.0
+        );
+        Arc::new(usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("valid demo SVG"))
+    }
+}
 
 struct AppState {
     theme: ThemeStore,
@@ -46,6 +78,9 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
     } else {
         "Switch to dark theme"
     };
+    let icon_color = theme.color(ColorRole::OnSecondaryContainer);
+    let selected_icon_color = theme.color(ColorRole::OnPrimaryContainer);
+    let disabled_icon_color = theme.color(ColorRole::OnSurfaceVariant);
 
     let filter_tags = state
         .filters
@@ -100,6 +135,31 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         flex_row((
             tag("Disabled").disabled(true),
             tag("Disabled closable").closable().disabled(true),
+        ))
+        .cross_axis_alignment(CrossAxisAlignment::Center)
+        .gap(Length::px(spacing.sm)),
+        text("With icons").variant(TextVariant::TitleMedium),
+        flex_row((
+            tag("Rust").icon(
+                icon(DemoIcon::Check)
+                    .size(Length::px(14.0))
+                    .color(icon_color),
+            ),
+            tag("Selected").selected(true).icon(
+                icon(DemoIcon::Star)
+                    .size(Length::px(14.0))
+                    .color(selected_icon_color),
+            ),
+            tag("Closable").closable().on_close(count_click).icon(
+                icon(DemoIcon::Check)
+                    .size(Length::px(14.0))
+                    .color(icon_color),
+            ),
+            tag("Disabled").disabled(true).icon(
+                icon(DemoIcon::Check)
+                    .size(Length::px(14.0))
+                    .color(disabled_icon_color),
+            ),
         ))
         .cross_axis_alignment(CrossAxisAlignment::Center)
         .gap(Length::px(spacing.sm)),
