@@ -292,11 +292,14 @@ pub struct TextInput {
     input: WidgetPod<dyn Widget>,
     prefix_icon: Option<WidgetPod<dyn Widget>>,
     suffix_icon: Option<WidgetPod<dyn Widget>>,
+    helper: Option<WidgetPod<dyn Widget>>,
     text_area_id: WidgetId,
     read_only: bool,
     icon_gap: Length,
     clear_zone: Length,
     clear_color: xilem::Color,
+    helper_gap: Length,
+    helper_height: f64,
     colors: TextInputStateColors,
     error: bool,
     disabled: bool,
@@ -331,11 +334,14 @@ impl TextInput {
             input: input.to_pod(),
             prefix_icon: None,
             suffix_icon: None,
+            helper: None,
             text_area_id,
             read_only,
             icon_gap: Length::ZERO,
             clear_zone: Length::ZERO,
             clear_color,
+            helper_gap: Length::ZERO,
+            helper_height: 0.0,
             colors,
             error: false,
             disabled: false,
@@ -376,6 +382,22 @@ impl TextInput {
     /// Sets the color used to paint the clear affordance.
     pub fn clear_color(mut self, color: xilem::Color) -> Self {
         self.clear_color = color;
+        self
+    }
+
+    /// Sets an optional helper child shown below the field.
+    ///
+    /// The helper is laid out under the bordered field area and does not
+    /// affect the field's own height. Pointer events pass through to the
+    /// field, so clicking the helper focuses the text area.
+    pub fn helper(mut self, helper: NewWidget<dyn Widget>) -> Self {
+        self.helper = Some(wrap_icon(helper));
+        self
+    }
+
+    /// Sets the gap between the field and the helper child.
+    pub fn helper_gap(mut self, gap: Length) -> Self {
+        self.helper_gap = gap;
         self
     }
 
@@ -468,6 +490,34 @@ impl TextInput {
         if let Some(icon) = this.widget.suffix_icon.take() {
             this.ctx.remove_child(icon);
             this.ctx.children_changed();
+        }
+    }
+
+    /// Replaces the helper child, adds one when absent, or removes it when
+    /// `None` is passed.
+    pub fn set_helper(this: &mut WidgetMut<'_, Self>, helper: Option<NewWidget<dyn Widget>>) {
+        match helper {
+            Some(helper) => {
+                let helper = wrap_icon(helper);
+                if let Some(old) = this.widget.helper.replace(helper) {
+                    this.ctx.remove_child(old);
+                }
+            }
+            None => {
+                if let Some(old) = this.widget.helper.take() {
+                    this.ctx.remove_child(old);
+                }
+            }
+        }
+        this.ctx.children_changed();
+        this.ctx.request_layout();
+    }
+
+    /// Updates the gap between the field and the helper child at runtime.
+    pub fn set_helper_gap(this: &mut WidgetMut<'_, Self>, gap: Length) {
+        if this.widget.helper_gap != gap {
+            this.widget.helper_gap = gap;
+            this.ctx.request_layout();
         }
     }
 
@@ -610,6 +660,16 @@ impl TextInput {
         }
     }
 
+    /// The height reserved at the bottom of the widget for the helper,
+    /// including the gap between the field and the helper.
+    fn helper_strip(&self) -> f64 {
+        if self.helper.is_some() {
+            self.helper_gap.get().max(0.0) + self.helper_height
+        } else {
+            0.0
+        }
+    }
+
     /// Updates the corner radius and minimum height at runtime.
     pub fn set_metrics(this: &mut WidgetMut<'_, Self>, corner_radius: Length, min_height: Length) {
         let widget = &mut this.widget;
@@ -678,13 +738,15 @@ impl TextInput {
     }
 
     fn is_over_clear_zone(&self, ctx: &EventCtx<'_>, pos: PhysicalPosition<f64>) -> bool {
-        let clear_zone = self.clear_zone.get();
+        let clear_zone = self.effective_clear_zone().get();
         if clear_zone <= 0.0 {
             return false;
         }
         let local = ctx.local_position(pos);
         let content = ctx.content_box();
-        content.contains(local) && local.x > content.x1 - clear_zone
+        content.contains(local)
+            && local.y < content.y1 - self.helper_strip()
+            && local.x > content.x1 - clear_zone
     }
 }
 
@@ -748,6 +810,9 @@ impl Widget for TextInput {
         }
         if let Some(icon) = &mut self.suffix_icon {
             ctx.register_child(icon);
+        }
+        if let Some(helper) = &mut self.helper {
+            ctx.register_child(helper);
         }
     }
 
@@ -825,7 +890,22 @@ impl Widget for TextInput {
                         cross_length,
                     ));
                 }
-                measured.max(min_content_height)
+                let field = measured.max(min_content_height);
+                match self.helper.as_mut() {
+                    Some(helper) => {
+                        let helper_height = ctx.compute_length(
+                            helper,
+                            LenReq::MaxContent.into(),
+                            context_size,
+                            Axis::Vertical,
+                            cross_length,
+                        );
+                        field
+                            .saturating_add(self.helper_gap)
+                            .saturating_add(helper_height)
+                    }
+                    None => field,
+                }
             }
         }
     }
@@ -833,8 +913,27 @@ impl Widget for TextInput {
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
         let gap = self.icon_gap.get().max(0.0);
         let clear_zone = self.effective_clear_zone().get().max(0.0);
+        let helper_gap = self.helper_gap.get().max(0.0);
+
+        // The helper occupies the bottom strip of the content box; the
+        // bordered field keeps the remaining height on top.
+        let (field_height, helper_height) = match self.helper.as_mut() {
+            Some(helper) => {
+                let avail = (size.height - helper_gap).max(0.0);
+                let max_content = Size::new(size.width, avail);
+                let helper_size =
+                    ctx.compute_size(helper, SizeDef::fit(max_content), max_content.into());
+                let helper_height = helper_size.height.min(avail);
+                ctx.run_layout(helper, Size::new(size.width, helper_height));
+                ctx.place_child(helper, Point::new(0.0, avail - helper_height + helper_gap));
+                ((size.height - helper_gap - helper_height).max(0.0), helper_height)
+            }
+            None => (size.height, 0.0),
+        };
+        self.helper_height = helper_height;
+
         let available_width = (size.width - clear_zone).max(0.0);
-        let max_content = Size::new(available_width, size.height);
+        let max_content = Size::new(available_width, field_height);
         let prefix_size = self
             .prefix_icon
             .as_mut()
@@ -846,7 +945,7 @@ impl Widget for TextInput {
         let prefix_total = prefix_size.map(|size| size.width + gap).unwrap_or(0.0);
         let suffix_total = suffix_size.map(|size| size.width + gap).unwrap_or(0.0);
         let input_width = (available_width - prefix_total - suffix_total).max(0.0);
-        let input_size = Size::new(input_width, size.height);
+        let input_size = Size::new(input_width, field_height);
 
         ctx.run_layout(&mut self.input, input_size);
         ctx.place_child(&mut self.input, Point::new(prefix_total, 0.0));
@@ -854,14 +953,14 @@ impl Widget for TextInput {
         if let Some(prefix) = self.prefix_icon.as_mut() {
             let icon_size = prefix_size.expect("prefix icon size missing");
             ctx.run_layout(prefix, icon_size);
-            let y = (size.height - icon_size.height) * 0.5;
+            let y = (field_height - icon_size.height) * 0.5;
             ctx.place_child(prefix, Point::new(0.0, y));
         }
         if let Some(suffix) = self.suffix_icon.as_mut() {
             let icon_size = suffix_size.expect("suffix icon size missing");
             ctx.run_layout(suffix, icon_size);
             let x = prefix_total + input_width + gap;
-            let y = (size.height - icon_size.height) * 0.5;
+            let y = (field_height - icon_size.height) * 0.5;
             ctx.place_child(suffix, Point::new(x, y));
         }
         ctx.derive_baselines(&self.input);
@@ -873,7 +972,20 @@ impl Widget for TextInput {
         _props: &PropertiesRef<'_>,
         painter: &mut Painter<'_>,
     ) {
-        let border_box = ctx.border_box();
+        // The bordered field occupies the top of the widget; the helper
+        // strip below it is outside the border.
+        let helper_strip = if self.helper.is_some() {
+            self.helper_gap.get().max(0.0) + self.helper_height
+        } else {
+            0.0
+        };
+        let widget_box = ctx.border_box();
+        let border_box = Rect::new(
+            widget_box.x0,
+            widget_box.y0,
+            widget_box.x1,
+            widget_box.y0 + (widget_box.height() - helper_strip).max(0.0),
+        );
         let radius = self.corner_radius.get();
         let shape = border_box.to_rounded_rect(radius);
         let colors = self.current_colors(ctx.is_disabled(), ctx.is_hovered());
@@ -911,7 +1023,7 @@ impl Widget for TextInput {
                     content_box.x1 - clear_zone,
                     content_box.y0,
                     content_box.x1,
-                    content_box.y1,
+                    content_box.y1 - helper_strip,
                 );
                 let arm = (clear_zone * 0.25).clamp(3.0, 5.0);
                 let cx = zone.center().x;
@@ -958,7 +1070,10 @@ impl Widget for TextInput {
         if clear_zone > 0.0 {
             let local = ctx.to_local(pos);
             let content = ctx.content_box();
-            if content.contains(local) && local.x > content.x1 - clear_zone {
+            if content.contains(local)
+                && local.y < content.y1 - self.helper_strip()
+                && local.x > content.x1 - clear_zone
+            {
                 return CursorIcon::Pointer;
             }
         }
@@ -973,6 +1088,9 @@ impl Widget for TextInput {
         }
         if let Some(icon) = &self.suffix_icon {
             ids.push(icon.id());
+        }
+        if let Some(helper) = &self.helper {
+            ids.push(helper.id());
         }
         ids
     }
@@ -1061,6 +1179,30 @@ mod tests {
         assert!(input.read_only);
         assert!(!test_input().read_only);
         assert_eq!(input.children_ids().len(), 1);
+    }
+
+    #[test]
+    fn helper_builder_and_setter_manage_child() {
+        let input = TextInput::new(
+            NewWidget::new(MasonryTextInput::new("")),
+            test_colors(),
+        )
+        .helper(NewWidget::new(Label::new("hint")).erased());
+        assert_eq!(input.children_ids().len(), 2);
+        assert!(input.helper.is_some());
+
+        let mut harness = crate::widgets::test_support::harness(input);
+        harness.edit_root_widget(|mut input| {
+            assert_eq!(input.widget.children_ids().len(), 2);
+            TextInput::set_helper(&mut input, None);
+            assert!(input.widget.helper.is_none());
+            assert_eq!(input.widget.children_ids().len(), 1);
+            TextInput::set_helper(
+                &mut input,
+                Some(NewWidget::new(Label::new("other")).erased()),
+            );
+            assert_eq!(input.widget.children_ids().len(), 2);
+        });
     }
 
     mod interaction {

@@ -4,8 +4,8 @@ use std::{any::Any, marker::PhantomData, sync::Arc};
 
 use crate::{
     theme::{
-        Color, ColorScheme, ComponentTheme, FocusRing, Spacing, TextStyle, TextTheme, TextVariant,
-        ThemeData, focus_ring, resolve_component,
+        Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Spacing, TextStyle, TextTheme,
+        TextVariant, ThemeData, focus_ring, resolve_component,
     },
     widgets::{
         PointerTransparent, ReadOnlyText, TextInput as ThemedTextInput, TextInputAction,
@@ -59,6 +59,14 @@ pub struct TextInputTheme {
     pub icon_gap: Length,
     /// Width reserved for the trailing clear affordance.
     pub clear_zone: Length,
+    /// Typography of the helper or error text shown below the field.
+    pub helper_text_style: TextStyle,
+    /// Color of the helper text shown below the field.
+    pub helper_color: Color,
+    /// Color of the error text shown below the field in the error state.
+    pub error_color: Color,
+    /// Gap between the field and the helper text.
+    pub helper_gap: Length,
 }
 
 impl TextInputTheme {
@@ -91,6 +99,10 @@ impl TextInputTheme {
             padding: Padding::from_vh(Length::px(8.0), Length::px(12.0)),
             icon_gap: Length::px(spacing.sm),
             clear_zone: Length::px(spacing.xl),
+            helper_text_style: TextTheme::from_color_scheme(scheme).style(TextVariant::BodySmall),
+            helper_color: scheme.on_surface_variant,
+            error_color: scheme.error,
+            helper_gap: Length::px(spacing.xs),
         }
     }
 
@@ -104,6 +116,10 @@ impl TextInputTheme {
         input.min_height = Length::px(input.text_style.line_height as f64 + 2.0 * spacing.sm);
         input.icon_gap = Length::px(spacing.sm);
         input.clear_zone = Length::px(spacing.xl);
+        input.helper_text_style = data.text_style(TextVariant::BodySmall);
+        input.helper_color = data.color(ColorRole::OnSurfaceVariant);
+        input.error_color = data.color(ColorRole::Error);
+        input.helper_gap = Length::px(spacing.xs);
         input
     }
 }
@@ -142,6 +158,8 @@ pub fn text_input<State: 'static, Action: 'static>(
         disabled: false,
         read_only: false,
         error: false,
+        helper_text: None,
+        error_text: None,
         prefix_icon: None,
         suffix_icon: None,
         clearable: false,
@@ -161,6 +179,8 @@ pub struct TextInputView<State: 'static, Action: 'static> {
     disabled: bool,
     read_only: bool,
     error: bool,
+    helper_text: Option<ArcStr>,
+    error_text: Option<ArcStr>,
     prefix_icon: Option<Arc<AnyWidgetView<State, Action>>>,
     suffix_icon: Option<Arc<AnyWidgetView<State, Action>>>,
     clearable: bool,
@@ -220,6 +240,25 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
     /// Sets whether the field is in an error state.
     pub fn error(mut self, error: bool) -> Self {
         self.error = error;
+        self
+    }
+
+    /// Sets the helper text shown below the field.
+    ///
+    /// The helper is hidden while the field is in the error state and an
+    /// [`error_text`](Self::error_text) is set; otherwise it remains visible.
+    pub fn helper_text(mut self, text: impl Into<ArcStr>) -> Self {
+        self.helper_text = Some(text.into());
+        self
+    }
+
+    /// Sets the error message shown below the field while [`error`](Self::error)
+    /// is set.
+    ///
+    /// When no error text is configured, the [`helper_text`](Self::helper_text)
+    /// remains visible in the error state.
+    pub fn error_text(mut self, text: impl Into<ArcStr>) -> Self {
+        self.error_text = Some(text.into());
         self
     }
 
@@ -283,6 +322,42 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
 
     fn read_only_area(&self, style: TextStyle) -> widgets::TextArea<false> {
         Self::styled_area(widgets::TextArea::new_immutable(&self.value), style)
+    }
+
+    /// The helper text and color currently shown below the field.
+    ///
+    /// In the error state the error text takes precedence and is drawn with
+    /// the error color; without one, the helper text remains visible.
+    fn effective_helper(&self, theme: &TextInputTheme) -> Option<(ArcStr, Color)> {
+        if self.error
+            && let Some(text) = &self.error_text
+        {
+            return Some((text.clone(), theme.error_color));
+        }
+        self.helper_text
+            .as_ref()
+            .map(|text| (text.clone(), theme.helper_color))
+    }
+
+    /// Builds the helper label shown below the field.
+    fn helper_label(
+        text: &ArcStr,
+        color: Color,
+        style: TextStyle,
+    ) -> NewWidget<widgets::Label> {
+        let mut props = PropertySet::new();
+        props.insert(ContentColor::new(color));
+        NewWidget::new(
+            widgets::Label::new(text.clone())
+                .with_text_alignment(TextAlign::Start)
+                .with_style(StyleProperty::FontSize(style.font_size))
+                .with_style(StyleProperty::FontWeight(style.font_weight))
+                .with_style(StyleProperty::LineHeight(LineHeight::Absolute(
+                    style.line_height,
+                )))
+                .with_style(StyleProperty::LetterSpacing(style.letter_spacing)),
+        )
+        .with_props(props)
     }
 
     fn effective_clear_zone(&self, theme: &TextInputTheme) -> Length {
@@ -475,6 +550,12 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
             }
             None => None,
         };
+
+        if let Some((text, color)) = self.effective_helper(&theme) {
+            widget = widget
+                .helper(Self::helper_label(&text, color, theme.helper_text_style).erased())
+                .helper_gap(theme.helper_gap);
+        }
 
         let element = ctx.with_action_widget(|ctx| {
             let mut pod = ctx.create_pod(widget);
@@ -706,6 +787,24 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
             (None, None) => {}
         }
 
+        if theme.helper_gap != previous_theme.helper_gap {
+            ThemedTextInput::set_helper_gap(&mut element, theme.helper_gap);
+        }
+        let prev_helper = prev.effective_helper(&previous_theme);
+        let new_helper = self.effective_helper(&theme);
+        let helper_style_changed = new_helper.is_some()
+            && (theme.helper_text_style != previous_theme.helper_text_style
+                || theme.helper_color != previous_theme.helper_color
+                || theme.error_color != previous_theme.error_color);
+        if new_helper != prev_helper || helper_style_changed {
+            ThemedTextInput::set_helper(
+                &mut element,
+                new_helper.map(|(text, color)| {
+                    Self::helper_label(&text, color, theme.helper_text_style).erased()
+                }),
+            );
+        }
+
         view_state.theme = theme;
         view_state.focus_ring = focus_ring;
     }
@@ -841,6 +940,10 @@ mod tests {
         assert_eq!(theme.caret_color, scheme.primary);
         assert_eq!(theme.icon_gap, Length::px(Spacing::default().sm));
         assert_eq!(theme.clear_zone, Length::px(Spacing::default().xl));
+        assert_eq!(theme.helper_gap, Length::px(Spacing::default().xs));
+        assert_eq!(theme.helper_color, scheme.on_surface_variant);
+        assert_eq!(theme.error_color, scheme.error);
+        assert_eq!(theme.helper_text_style.font_size, 12.0);
     }
 
     #[test]
@@ -904,6 +1007,44 @@ mod tests {
     fn read_only_builder_preserves_value() {
         let view: TextInputView<(), ()> = text_input("query").read_only(true);
         assert!(view.read_only);
+    }
+
+    #[test]
+    fn helper_and_error_text_builders_preserve_values() {
+        let view: TextInputView<(), ()> =
+            text_input("query").helper_text("hint").error_text("invalid");
+        assert_eq!(view.helper_text.as_deref(), Some("hint"));
+        assert_eq!(view.error_text.as_deref(), Some("invalid"));
+    }
+
+    #[test]
+    fn effective_helper_resolves_text_and_color() {
+        let theme = TextInputTheme::default();
+
+        let view: TextInputView<(), ()> = text_input("query").helper_text("hint");
+        let (text, color) = view.effective_helper(&theme).unwrap();
+        assert_eq!(&*text, "hint");
+        assert_eq!(color, theme.helper_color);
+
+        // Error state prefers the error text and its color.
+        let view: TextInputView<(), ()> = text_input("query")
+            .helper_text("hint")
+            .error_text("invalid")
+            .error(true);
+        let (text, color) = view.effective_helper(&theme).unwrap();
+        assert_eq!(&*text, "invalid");
+        assert_eq!(color, theme.error_color);
+
+        // Without error text the helper remains visible in the error state.
+        let view: TextInputView<(), ()> =
+            text_input("query").helper_text("hint").error(true);
+        let (text, color) = view.effective_helper(&theme).unwrap();
+        assert_eq!(&*text, "hint");
+        assert_eq!(color, theme.helper_color);
+
+        // The error text alone does not show outside the error state.
+        let view: TextInputView<(), ()> = text_input("query").error_text("invalid");
+        assert!(view.effective_helper(&theme).is_none());
     }
 
     #[test]
