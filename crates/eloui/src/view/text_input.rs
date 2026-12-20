@@ -1,26 +1,29 @@
 //! Themed text input view.
 
-use std::{marker::PhantomData, sync::Arc};
+use std::{any::Any, marker::PhantomData, sync::Arc};
 
 use crate::{
     theme::{
-        Color, ColorScheme, ComponentTheme, FocusRing, TextStyle, TextTheme, TextVariant,
+        Color, ColorScheme, ComponentTheme, FocusRing, Spacing, TextStyle, TextTheme, TextVariant,
         ThemeData, focus_ring, resolve_component,
     },
-    widgets::{TextInput as ThemedTextInput, TextInputColors, TextInputStateColors},
+    widgets::{
+        PointerTransparent, TextInput as ThemedTextInput, TextInputAction, TextInputColors,
+        TextInputStateColors,
+    },
 };
 use xilem::{
-    Pod, TextAlign, ViewCtx,
-    core::{MessageCtx, MessageResult, Mut, Resource, View, ViewMarker},
+    AnyWidgetView, Pod, TextAlign, ViewCtx, WidgetView,
+    core::{MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker},
     masonry::{
-        core::{ArcStr, NewWidget, PropertySet},
+        core::{ArcStr, NewWidget, PropertySet, Widget, WidgetMut},
         layout::Length,
         parley::{LineHeight, StyleProperty},
         properties::{
             Background, BorderColor, BorderWidth, CaretColor, ContentColor, CornerRadius, Padding,
             PlaceholderColor, SelectionColor,
         },
-        widgets::{self, TextAction},
+        widgets::{self, Passthrough, TextAction},
     },
 };
 
@@ -37,7 +40,8 @@ pub struct TextInputTheme {
     /// Typography of the entered text. The color is also used for the text
     /// content.
     pub text_style: TextStyle,
-    /// Color of the placeholder shown while the field is empty.
+    /// Color of the placeholder shown while the field is empty. Also used for
+    /// the clear affordance.
     pub placeholder_color: Color,
     /// Color of the insertion caret.
     pub caret_color: Color,
@@ -49,8 +53,12 @@ pub struct TextInputTheme {
     pub border_width: Length,
     /// Minimum height of the field.
     pub min_height: Length,
-    /// Padding between the border and the text.
+    /// Padding between the border and the field contents.
     pub padding: Padding,
+    /// Gap between an optional prefix or suffix icon and the text.
+    pub icon_gap: Length,
+    /// Width reserved for the trailing clear affordance.
+    pub clear_zone: Length,
 }
 
 impl TextInputTheme {
@@ -63,6 +71,7 @@ impl TextInputTheme {
     pub fn from_color_scheme(scheme: &ColorScheme) -> Self {
         let background = scheme.surface_container_high;
         let text_style = TextTheme::from_color_scheme(scheme).style(TextVariant::BodyLarge);
+        let spacing = Spacing::default();
 
         Self {
             colors: TextInputStateColors::new(
@@ -80,6 +89,8 @@ impl TextInputTheme {
             border_width: Length::px(1.0),
             min_height: Length::px(text_style.line_height as f64 + 16.0),
             padding: Padding::from_vh(Length::px(8.0), Length::px(12.0)),
+            icon_gap: Length::px(spacing.sm),
+            clear_zone: Length::px(spacing.xl),
         }
     }
 
@@ -91,6 +102,8 @@ impl TextInputTheme {
         input.corner_radius = Length::px(data.radius().md);
         input.padding = Padding::from_vh(Length::px(spacing.sm), Length::px(spacing.md));
         input.min_height = Length::px(input.text_style.line_height as f64 + 2.0 * spacing.sm);
+        input.icon_gap = Length::px(spacing.sm);
+        input.clear_zone = Length::px(spacing.xl);
         input
     }
 }
@@ -115,7 +128,8 @@ type TextInputCallback<State, Action> = Arc<dyn Fn(&mut State, String) -> Action
 ///
 /// The current text must be stored in the app state and kept in sync with
 /// [`TextInputView::on_change`]. The field renders with the active
-/// [`TextInputTheme`] and supports placeholder, disabled and error states.
+/// [`TextInputTheme`] and supports placeholder, optional prefix/suffix icons,
+/// an optional clear affordance, disabled and error states.
 pub fn text_input<State: 'static, Action: 'static>(
     value: impl Into<String>,
 ) -> TextInputView<State, Action> {
@@ -127,6 +141,9 @@ pub fn text_input<State: 'static, Action: 'static>(
         placeholder: ArcStr::default(),
         disabled: false,
         error: false,
+        prefix_icon: None,
+        suffix_icon: None,
+        clearable: false,
         theme: None,
         phantom: PhantomData,
     }
@@ -142,6 +159,9 @@ pub struct TextInputView<State: 'static, Action: 'static> {
     placeholder: ArcStr,
     disabled: bool,
     error: bool,
+    prefix_icon: Option<Arc<AnyWidgetView<State, Action>>>,
+    suffix_icon: Option<Arc<AnyWidgetView<State, Action>>>,
+    clearable: bool,
     theme: Option<TextInputTheme>,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
@@ -192,6 +212,34 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
         self
     }
 
+    /// Sets an optional icon shown before the text.
+    ///
+    /// The icon keeps its own color and size. For a consistent look, style it
+    /// to match the field's text or placeholder color.
+    pub fn prefix_icon(mut self, icon: impl WidgetView<State, Action>) -> Self {
+        self.prefix_icon = Some(Arc::from(icon.boxed()));
+        self
+    }
+
+    /// Sets an optional icon shown after the text.
+    ///
+    /// The icon keeps its own color and size. For a consistent look, style it
+    /// to match the field's text or placeholder color.
+    pub fn suffix_icon(mut self, icon: impl WidgetView<State, Action>) -> Self {
+        self.suffix_icon = Some(Arc::from(icon.boxed()));
+        self
+    }
+
+    /// Shows a trailing clear affordance while the field has text.
+    ///
+    /// Activating the clear affordance invokes the `on_change` callback with
+    /// an empty string. The affordance is hidden while the field is empty or
+    /// disabled.
+    pub fn clearable(mut self) -> Self {
+        self.clearable = true;
+        self
+    }
+
     /// Sets a per-instance theme override.
     ///
     /// This takes precedence over a `TextInputTheme` provided in the
@@ -216,21 +264,104 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
             .with_style(StyleProperty::LetterSpacing(style.letter_spacing))
     }
 
-    fn initial_colors(&self, theme: &TextInputTheme) -> TextInputColors {
-        if self.disabled {
-            theme.colors.disabled
-        } else if self.error {
-            theme.colors.error
+    fn effective_clear_zone(&self, theme: &TextInputTheme) -> Length {
+        if self.clearable && !self.value.is_empty() && !self.disabled {
+            theme.clear_zone
         } else {
-            theme.colors.normal
+            Length::ZERO
+        }
+    }
+
+    fn clear_action(&self, app_state: &mut State) -> MessageResult<Action> {
+        if self.disabled || !self.clearable || self.value.is_empty() {
+            return MessageResult::Nop;
+        }
+        match &self.on_change {
+            Some(on_change) => MessageResult::Action(on_change(app_state, String::new())),
+            None => MessageResult::Nop,
         }
     }
 }
 
-/// The resolved theme retained by a [`TextInputView`] between rebuilds.
+/// The resolved theme and icon states retained by a [`TextInputView`] between
+/// rebuilds.
 pub struct TextInputViewState {
     theme: TextInputTheme,
     focus_ring: FocusRing,
+    prefix_icon_state: Option<Box<dyn Any>>,
+    suffix_icon_state: Option<Box<dyn Any>>,
+}
+
+const PREFIX_ICON_VIEW_ID: ViewId = ViewId::new(0xb7a1_e3d7);
+const SUFFIX_ICON_VIEW_ID: ViewId = ViewId::new(0xb7a1_e3d8);
+
+fn rebuild_icon_inner<V, State: 'static, Action: 'static>(
+    current: &V,
+    prev: &V,
+    state_any: &mut Box<dyn Any>,
+    ctx: &mut ViewCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+    app_state: &mut State,
+) where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        current.rebuild(
+            prev,
+            inner_state,
+            ctx,
+            child.downcast::<Passthrough>(),
+            app_state,
+        );
+    } else {
+        let (_, mut fresh_state) = current.build(ctx, app_state);
+        current.rebuild(
+            prev,
+            &mut fresh_state,
+            ctx,
+            child.downcast::<Passthrough>(),
+            app_state,
+        );
+        *state_any = Box::new(fresh_state);
+    }
+}
+
+fn teardown_icon_inner<V, State: 'static, Action: 'static>(
+    view: &V,
+    state_any: &mut Box<dyn Any>,
+    ctx: &mut ViewCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+) where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        view.teardown(inner_state, ctx, child.downcast::<Passthrough>());
+    }
+}
+
+fn message_icon_inner<V, State: 'static, Action: 'static>(
+    view: &V,
+    state_any: &mut Box<dyn Any>,
+    message: &mut MessageCtx,
+    mut child: WidgetMut<'_, dyn Widget>,
+    app_state: &mut State,
+) -> MessageResult<Action>
+where
+    V: View<State, Action, ViewCtx, Element = Pod<Passthrough>> + ?Sized,
+    V::ViewState: 'static,
+{
+    if let Some(inner_state) = state_any.downcast_mut::<V::ViewState>() {
+        view.message(
+            inner_state,
+            message,
+            child.downcast::<Passthrough>(),
+            app_state,
+        )
+    } else {
+        MessageResult::Nop
+    }
 }
 
 impl<State: 'static, Action: 'static> ViewMarker for TextInputView<State, Action> {}
@@ -241,10 +372,9 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
     type Element = Pod<ThemedTextInput>;
     type ViewState = TextInputViewState;
 
-    fn build(&self, ctx: &mut ViewCtx, _app_state: &mut State) -> (Self::Element, Self::ViewState) {
+    fn build(&self, ctx: &mut ViewCtx, app_state: &mut State) -> (Self::Element, Self::ViewState) {
         let theme = self.resolve_theme(ctx);
         let focus_ring = focus_ring(ctx);
-        let initial = self.initial_colors(&theme);
 
         let text_area = self.text_area(theme.text_style);
         let mut text_props = PropertySet::new();
@@ -257,13 +387,20 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
                 .with_placeholder(self.placeholder.clone());
 
         let mut props = PropertySet::new();
+        // Masonry's default property set gives its TextInput a dark
+        // background, border, corner radius and padding. The themed outer
+        // widget owns all of those, so neutralize them on the inner input.
+        props.insert(Background::Color(Color::TRANSPARENT));
         props.insert(BorderWidth {
-            width: theme.border_width,
+            width: Length::ZERO,
+        });
+        props.insert(BorderColor {
+            color: Color::TRANSPARENT,
         });
         props.insert(CornerRadius {
-            radius: theme.corner_radius,
+            radius: Length::ZERO,
         });
-        props.insert(theme.padding);
+        props.insert(Padding::ZERO);
         props.insert(CaretColor {
             color: theme.caret_color,
         });
@@ -271,24 +408,57 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
             color: theme.selection_color,
         });
         props.insert(PlaceholderColor::new(theme.placeholder_color));
-        props.insert(Background::Color(initial.background));
-        props.insert(BorderColor {
-            color: initial.border,
-        });
 
         // Ensure that the actions from the inner TextArea are routed here.
         let area_id = input.area_pod().id();
         ctx.record_action_source(area_id);
 
-        let widget = ThemedTextInput::new(NewWidget::new(input).with_props(props), theme.colors)
-            .disabled(self.disabled)
-            .error(self.error)
-            .metrics(theme.corner_radius, theme.min_height)
-            .focus_ring(focus_ring);
+        let mut widget =
+            ThemedTextInput::new(NewWidget::new(input).with_props(props), theme.colors)
+                .disabled(self.disabled)
+                .error(self.error)
+                .metrics(theme.corner_radius, theme.min_height)
+                .border_width(theme.border_width)
+                .icon_gap(theme.icon_gap)
+                .clear_zone(self.effective_clear_zone(&theme))
+                .clear_color(theme.placeholder_color)
+                .focus_ring(focus_ring);
 
-        let mut pod = ctx.create_pod(widget);
-        pod.new_widget.options.disabled = self.disabled;
-        (pod, TextInputViewState { theme, focus_ring })
+        let prefix_icon_state: Option<Box<dyn Any>> = match &self.prefix_icon {
+            Some(icon) => {
+                let (icon_element, icon_state) =
+                    ctx.with_id(PREFIX_ICON_VIEW_ID, |ctx| icon.build(ctx, app_state));
+                widget = widget.prefix_icon(icon_element.new_widget.erased());
+                Some(Box::new(icon_state))
+            }
+            None => None,
+        };
+        let suffix_icon_state: Option<Box<dyn Any>> = match &self.suffix_icon {
+            Some(icon) => {
+                let (icon_element, icon_state) =
+                    ctx.with_id(SUFFIX_ICON_VIEW_ID, |ctx| icon.build(ctx, app_state));
+                widget = widget.suffix_icon(icon_element.new_widget.erased());
+                Some(Box::new(icon_state))
+            }
+            None => None,
+        };
+
+        let element = ctx.with_action_widget(|ctx| {
+            let mut pod = ctx.create_pod(widget);
+            pod.new_widget.options.disabled = self.disabled;
+            pod.new_widget.properties.insert(theme.padding);
+            pod
+        });
+
+        (
+            element,
+            TextInputViewState {
+                theme,
+                focus_ring,
+                prefix_icon_state,
+                suffix_icon_state,
+            },
+        )
     }
 
     fn rebuild(
@@ -297,7 +467,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         view_state: &mut Self::ViewState,
         ctx: &mut ViewCtx,
         mut element: Mut<'_, Self::Element>,
-        _app_state: &mut State,
+        app_state: &mut State,
     ) {
         let theme = self.resolve_theme(ctx);
         let focus_ring = focus_ring(ctx);
@@ -318,6 +488,18 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         {
             ThemedTextInput::set_metrics(&mut element, theme.corner_radius, theme.min_height);
         }
+        if theme.border_width != previous_theme.border_width {
+            ThemedTextInput::set_border_width(&mut element, theme.border_width);
+        }
+        if theme.icon_gap != previous_theme.icon_gap {
+            ThemedTextInput::set_icon_gap(&mut element, theme.icon_gap);
+        }
+        if theme.placeholder_color != previous_theme.placeholder_color {
+            ThemedTextInput::set_clear_color(&mut element, theme.placeholder_color);
+        }
+        if theme.padding != previous_theme.padding {
+            element.insert_prop(theme.padding);
+        }
         if focus_ring != view_state.focus_ring {
             ThemedTextInput::set_focus_ring(&mut element, focus_ring);
         }
@@ -326,21 +508,10 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
             widgets::TextInput::set_placeholder(&mut input, self.placeholder.clone());
         }
 
+        ThemedTextInput::set_clear_zone(&mut element, self.effective_clear_zone(&theme));
+
         if theme_changed {
             let mut input = ThemedTextInput::input_mut(&mut element);
-            if theme.border_width != previous_theme.border_width {
-                input.insert_prop(BorderWidth {
-                    width: theme.border_width,
-                });
-            }
-            if theme.corner_radius != previous_theme.corner_radius {
-                input.insert_prop(CornerRadius {
-                    radius: theme.corner_radius,
-                });
-            }
-            if theme.padding != previous_theme.padding {
-                input.insert_prop(theme.padding);
-            }
             if theme.caret_color != previous_theme.caret_color {
                 input.insert_prop(CaretColor {
                     color: theme.caret_color,
@@ -356,44 +527,134 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
             }
         }
 
-        let mut input = ThemedTextInput::input_mut(&mut element);
-        let mut text_area = widgets::TextInput::text_mut(&mut input);
+        {
+            let mut input = ThemedTextInput::input_mut(&mut element);
+            let mut text_area = widgets::TextInput::text_mut(&mut input);
 
-        // Compare against the element's current text instead of the previous
-        // prop value so edits already written back to the app state are not
-        // reset during rebuilds.
-        if text_area.widget.text() != self.value.as_str() {
-            widgets::TextArea::reset_text(&mut text_area, &self.value);
+            // Compare against the element's current text instead of the previous
+            // prop value so edits already written back to the app state are not
+            // reset during rebuilds.
+            if text_area.widget.text() != self.value.as_str() {
+                widgets::TextArea::reset_text(&mut text_area, &self.value);
+            }
+
+            if theme.text_style != previous_theme.text_style {
+                if theme.text_style.color != previous_theme.text_style.color {
+                    text_area.insert_prop(ContentColor::new(theme.text_style.color));
+                }
+                if theme.text_style.font_size != previous_theme.text_style.font_size {
+                    widgets::TextArea::insert_style(
+                        &mut text_area,
+                        StyleProperty::FontSize(theme.text_style.font_size),
+                    );
+                }
+                if theme.text_style.font_weight != previous_theme.text_style.font_weight {
+                    widgets::TextArea::insert_style(
+                        &mut text_area,
+                        StyleProperty::FontWeight(theme.text_style.font_weight),
+                    );
+                }
+                if theme.text_style.line_height != previous_theme.text_style.line_height {
+                    widgets::TextArea::insert_style(
+                        &mut text_area,
+                        StyleProperty::LineHeight(LineHeight::Absolute(
+                            theme.text_style.line_height,
+                        )),
+                    );
+                }
+                if theme.text_style.letter_spacing != previous_theme.text_style.letter_spacing {
+                    widgets::TextArea::insert_style(
+                        &mut text_area,
+                        StyleProperty::LetterSpacing(theme.text_style.letter_spacing),
+                    );
+                }
+            }
         }
 
-        if theme.text_style != previous_theme.text_style {
-            if theme.text_style.color != previous_theme.text_style.color {
-                text_area.insert_prop(ContentColor::new(theme.text_style.color));
+        match (&self.prefix_icon, &prev.prefix_icon) {
+            (Some(icon), Some(prev_icon)) => {
+                let mut icon_state = view_state
+                    .prefix_icon_state
+                    .take()
+                    .expect("text input prefix icon state missing");
+                let mut slot_any = ThemedTextInput::prefix_icon_mut(&mut element)
+                    .expect("text input prefix icon child missing");
+                let mut slot = slot_any.downcast::<PointerTransparent>();
+                let child = PointerTransparent::child_mut(&mut slot);
+                ctx.with_id(PREFIX_ICON_VIEW_ID, |ctx| {
+                    rebuild_icon_inner(
+                        &**icon,
+                        &**prev_icon,
+                        &mut icon_state,
+                        ctx,
+                        child,
+                        app_state,
+                    );
+                });
+                view_state.prefix_icon_state = Some(icon_state);
             }
-            if theme.text_style.font_size != previous_theme.text_style.font_size {
-                widgets::TextArea::insert_style(
-                    &mut text_area,
-                    StyleProperty::FontSize(theme.text_style.font_size),
-                );
+            (Some(icon), None) => {
+                let (icon_element, icon_state) =
+                    ctx.with_id(PREFIX_ICON_VIEW_ID, |ctx| icon.build(ctx, app_state));
+                ThemedTextInput::set_prefix_icon(&mut element, icon_element.new_widget.erased());
+                view_state.prefix_icon_state = Some(Box::new(icon_state));
             }
-            if theme.text_style.font_weight != previous_theme.text_style.font_weight {
-                widgets::TextArea::insert_style(
-                    &mut text_area,
-                    StyleProperty::FontWeight(theme.text_style.font_weight),
-                );
+            (None, Some(prev_icon)) => {
+                if let Some(mut icon_state) = view_state.prefix_icon_state.take() {
+                    let mut slot_any = ThemedTextInput::prefix_icon_mut(&mut element)
+                        .expect("text input prefix icon child missing");
+                    let mut slot = slot_any.downcast::<PointerTransparent>();
+                    let child = PointerTransparent::child_mut(&mut slot);
+                    ctx.with_id(PREFIX_ICON_VIEW_ID, |ctx| {
+                        teardown_icon_inner(&**prev_icon, &mut icon_state, ctx, child);
+                    });
+                }
+                ThemedTextInput::remove_prefix_icon(&mut element);
             }
-            if theme.text_style.line_height != previous_theme.text_style.line_height {
-                widgets::TextArea::insert_style(
-                    &mut text_area,
-                    StyleProperty::LineHeight(LineHeight::Absolute(theme.text_style.line_height)),
-                );
+            (None, None) => {}
+        }
+
+        match (&self.suffix_icon, &prev.suffix_icon) {
+            (Some(icon), Some(prev_icon)) => {
+                let mut icon_state = view_state
+                    .suffix_icon_state
+                    .take()
+                    .expect("text input suffix icon state missing");
+                let mut slot_any = ThemedTextInput::suffix_icon_mut(&mut element)
+                    .expect("text input suffix icon child missing");
+                let mut slot = slot_any.downcast::<PointerTransparent>();
+                let child = PointerTransparent::child_mut(&mut slot);
+                ctx.with_id(SUFFIX_ICON_VIEW_ID, |ctx| {
+                    rebuild_icon_inner(
+                        &**icon,
+                        &**prev_icon,
+                        &mut icon_state,
+                        ctx,
+                        child,
+                        app_state,
+                    );
+                });
+                view_state.suffix_icon_state = Some(icon_state);
             }
-            if theme.text_style.letter_spacing != previous_theme.text_style.letter_spacing {
-                widgets::TextArea::insert_style(
-                    &mut text_area,
-                    StyleProperty::LetterSpacing(theme.text_style.letter_spacing),
-                );
+            (Some(icon), None) => {
+                let (icon_element, icon_state) =
+                    ctx.with_id(SUFFIX_ICON_VIEW_ID, |ctx| icon.build(ctx, app_state));
+                ThemedTextInput::set_suffix_icon(&mut element, icon_element.new_widget.erased());
+                view_state.suffix_icon_state = Some(Box::new(icon_state));
             }
+            (None, Some(prev_icon)) => {
+                if let Some(mut icon_state) = view_state.suffix_icon_state.take() {
+                    let mut slot_any = ThemedTextInput::suffix_icon_mut(&mut element)
+                        .expect("text input suffix icon child missing");
+                    let mut slot = slot_any.downcast::<PointerTransparent>();
+                    let child = PointerTransparent::child_mut(&mut slot);
+                    ctx.with_id(SUFFIX_ICON_VIEW_ID, |ctx| {
+                        teardown_icon_inner(&**prev_icon, &mut icon_state, ctx, child);
+                    });
+                }
+                ThemedTextInput::remove_suffix_icon(&mut element);
+            }
+            (None, None) => {}
         }
 
         view_state.theme = theme;
@@ -402,43 +663,101 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
 
     fn teardown(
         &self,
-        _view_state: &mut Self::ViewState,
+        view_state: &mut Self::ViewState,
         ctx: &mut ViewCtx,
-        element: Mut<'_, Self::Element>,
+        mut element: Mut<'_, Self::Element>,
     ) {
+        if let Some(icon) = &self.prefix_icon
+            && let Some(mut icon_state) = view_state.prefix_icon_state.take()
+        {
+            let mut slot_any = ThemedTextInput::prefix_icon_mut(&mut element)
+                .expect("text input prefix icon child missing");
+            let mut slot = slot_any.downcast::<PointerTransparent>();
+            let child = PointerTransparent::child_mut(&mut slot);
+            ctx.with_id(PREFIX_ICON_VIEW_ID, |ctx| {
+                teardown_icon_inner(&**icon, &mut icon_state, ctx, child);
+            });
+        }
+        if let Some(icon) = &self.suffix_icon
+            && let Some(mut icon_state) = view_state.suffix_icon_state.take()
+        {
+            let mut slot_any = ThemedTextInput::suffix_icon_mut(&mut element)
+                .expect("text input suffix icon child missing");
+            let mut slot = slot_any.downcast::<PointerTransparent>();
+            let child = PointerTransparent::child_mut(&mut slot);
+            ctx.with_id(SUFFIX_ICON_VIEW_ID, |ctx| {
+                teardown_icon_inner(&**icon, &mut icon_state, ctx, child);
+            });
+        }
+        {
+            let mut input = ThemedTextInput::input_mut(&mut element);
+            let text_area = widgets::TextInput::text_mut(&mut input);
+            ctx.teardown_action_source(text_area);
+        }
         ctx.teardown_action_source(element);
     }
 
     fn message(
         &self,
-        _view_state: &mut Self::ViewState,
+        view_state: &mut Self::ViewState,
         message: &mut MessageCtx,
-        _element: Mut<'_, Self::Element>,
+        mut element: Mut<'_, Self::Element>,
         app_state: &mut State,
     ) -> MessageResult<Action> {
-        debug_assert!(
-            message.remaining_path().is_empty(),
-            "id path should be empty in TextInputView::message"
-        );
-
-        match message.take_message::<TextAction>() {
-            Some(action) => match *action {
-                TextAction::Changed(text) => match &self.on_change {
-                    Some(on_change) => MessageResult::Action(on_change(app_state, text)),
-                    None => MessageResult::Nop,
-                },
-                TextAction::Entered(text) => match &self.on_enter {
-                    Some(on_enter) => MessageResult::Action(on_enter(app_state, text)),
-                    None => MessageResult::Nop,
-                },
-                TextAction::Cancelled => match &self.on_cancel {
-                    Some(on_cancel) => {
-                        MessageResult::Action(on_cancel(app_state, self.value.clone()))
+        match message.take_first() {
+            Some(PREFIX_ICON_VIEW_ID) => {
+                let Some(icon) = &self.prefix_icon else {
+                    return MessageResult::Nop;
+                };
+                let Some(icon_state) = view_state.prefix_icon_state.as_mut() else {
+                    return MessageResult::Nop;
+                };
+                let mut slot_any = ThemedTextInput::prefix_icon_mut(&mut element)
+                    .expect("text input prefix icon child missing");
+                let mut slot = slot_any.downcast::<PointerTransparent>();
+                let child = PointerTransparent::child_mut(&mut slot);
+                message_icon_inner(&**icon, icon_state, message, child, app_state)
+            }
+            Some(SUFFIX_ICON_VIEW_ID) => {
+                let Some(icon) = &self.suffix_icon else {
+                    return MessageResult::Nop;
+                };
+                let Some(icon_state) = view_state.suffix_icon_state.as_mut() else {
+                    return MessageResult::Nop;
+                };
+                let mut slot_any = ThemedTextInput::suffix_icon_mut(&mut element)
+                    .expect("text input suffix icon child missing");
+                let mut slot = slot_any.downcast::<PointerTransparent>();
+                let child = PointerTransparent::child_mut(&mut slot);
+                message_icon_inner(&**icon, icon_state, message, child, app_state)
+            }
+            Some(_) => MessageResult::Nop,
+            None => {
+                if let Some(action) = message.take_message::<TextAction>() {
+                    match *action {
+                        TextAction::Changed(text) => match &self.on_change {
+                            Some(on_change) => MessageResult::Action(on_change(app_state, text)),
+                            None => MessageResult::Nop,
+                        },
+                        TextAction::Entered(text) => match &self.on_enter {
+                            Some(on_enter) => MessageResult::Action(on_enter(app_state, text)),
+                            None => MessageResult::Nop,
+                        },
+                        TextAction::Cancelled => match &self.on_cancel {
+                            Some(on_cancel) => {
+                                MessageResult::Action(on_cancel(app_state, self.value.clone()))
+                            }
+                            None => MessageResult::Nop,
+                        },
                     }
-                    None => MessageResult::Nop,
-                },
-            },
-            None => MessageResult::Stale,
+                } else if let Some(action) = message.take_message::<TextInputAction>() {
+                    match *action {
+                        TextInputAction::Clear => self.clear_action(app_state),
+                    }
+                } else {
+                    MessageResult::Stale
+                }
+            }
         }
     }
 }
@@ -447,6 +766,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
 mod tests {
     use super::*;
     use crate::theme::ColorRole;
+    use xilem::view::label;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {
@@ -463,6 +783,8 @@ mod tests {
         assert_eq!(theme.colors.error.border, scheme.error);
         assert_eq!(theme.colors.disabled.border, scheme.outline_variant);
         assert_eq!(theme.caret_color, scheme.primary);
+        assert_eq!(theme.icon_gap, Length::px(Spacing::default().sm));
+        assert_eq!(theme.clear_zone, Length::px(Spacing::default().xl));
     }
 
     #[test]
@@ -480,6 +802,8 @@ mod tests {
             theme.padding,
             Padding::from_vh(Length::px(data.spacing().sm), Length::px(data.spacing().md))
         );
+        assert_eq!(theme.icon_gap, Length::px(data.spacing().sm));
+        assert_eq!(theme.clear_zone, Length::px(data.spacing().xl));
     }
 
     #[test]
@@ -488,5 +812,65 @@ mod tests {
         let theme = data.component::<TextInputTheme>();
         assert_eq!(theme.colors.normal.border, data.color(ColorRole::Outline));
         assert_eq!(theme.colors.error.border, data.color(ColorRole::Error));
+    }
+
+    #[test]
+    fn builders_preserve_icons_and_clearable() {
+        let view: TextInputView<(), ()> = text_input("query")
+            .prefix_icon(label("prefix"))
+            .suffix_icon(label("suffix"))
+            .clearable();
+        assert!(view.prefix_icon.is_some());
+        assert!(view.suffix_icon.is_some());
+        assert!(view.clearable);
+    }
+
+    #[test]
+    fn clear_zone_is_only_reserved_when_clearable_and_non_empty() {
+        let theme = TextInputTheme::default();
+        let clearable: TextInputView<(), ()> = text_input("query").clearable();
+        assert_eq!(clearable.effective_clear_zone(&theme), theme.clear_zone);
+
+        let empty: TextInputView<(), ()> = text_input("").clearable();
+        assert_eq!(empty.effective_clear_zone(&theme), Length::ZERO);
+
+        let disabled: TextInputView<(), ()> = text_input("query").clearable().disabled(true);
+        assert_eq!(disabled.effective_clear_zone(&theme), Length::ZERO);
+
+        let not_clearable: TextInputView<(), ()> = text_input("query");
+        assert_eq!(not_clearable.effective_clear_zone(&theme), Length::ZERO);
+    }
+
+    #[test]
+    fn clear_action_invokes_on_change_with_empty_text() {
+        let mut state = String::from("query");
+        let view: TextInputView<String, ()> =
+            text_input("query")
+                .clearable()
+                .on_change(|state: &mut String, value| {
+                    *state = value;
+                });
+        let result = view.clear_action(&mut state);
+        assert!(matches!(result, MessageResult::Action(())));
+        assert!(state.is_empty());
+    }
+
+    #[test]
+    fn clear_action_is_ignored_when_unavailable() {
+        let mut state = String::from("query");
+        let not_clearable: TextInputView<String, ()> = text_input("query");
+        assert!(matches!(
+            not_clearable.clear_action(&mut state),
+            MessageResult::Nop
+        ));
+
+        let empty: TextInputView<String, ()> = text_input("").clearable();
+        assert!(matches!(empty.clear_action(&mut state), MessageResult::Nop));
+
+        let disabled: TextInputView<String, ()> = text_input("query").clearable().disabled(true);
+        assert!(matches!(
+            disabled.clear_action(&mut state),
+            MessageResult::Nop
+        ));
     }
 }
