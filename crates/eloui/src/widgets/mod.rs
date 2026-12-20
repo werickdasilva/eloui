@@ -37,5 +37,7 @@ pub use spinner::{Spinner, SpinnerColors};
 pub use switch::{Switch, SwitchToggled};
 pub use tag::{Tag, TagAction};
 pub(crate) use text_input::PointerTransparent;
-pub use text_input::{TextInput, TextInputAction, TextInputColors, TextInputStateColors};
+pub use text_input::{
+    ReadOnlyText, TextInput, TextInputAction, TextInputColors, TextInputStateColors,
+};
 pub use tooltip::{DEFAULT_TOOLTIP_DELAY, Tooltip, TooltipBubbleStyle};

@@ -8,8 +8,8 @@ use crate::{
         ThemeData, focus_ring, resolve_component,
     },
     widgets::{
-        PointerTransparent, TextInput as ThemedTextInput, TextInputAction, TextInputColors,
-        TextInputStateColors,
+        PointerTransparent, ReadOnlyText, TextInput as ThemedTextInput, TextInputAction,
+        TextInputColors, TextInputStateColors,
     },
 };
 use xilem::{
@@ -140,6 +140,7 @@ pub fn text_input<State: 'static, Action: 'static>(
         on_cancel: None,
         placeholder: ArcStr::default(),
         disabled: false,
+        read_only: false,
         error: false,
         prefix_icon: None,
         suffix_icon: None,
@@ -158,6 +159,7 @@ pub struct TextInputView<State: 'static, Action: 'static> {
     on_cancel: Option<TextInputCallback<State, Action>>,
     placeholder: ArcStr,
     disabled: bool,
+    read_only: bool,
     error: bool,
     prefix_icon: Option<Arc<AnyWidgetView<State, Action>>>,
     suffix_icon: Option<Arc<AnyWidgetView<State, Action>>>,
@@ -203,6 +205,15 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
     /// Sets whether the field is disabled.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Sets whether the field is read-only.
+    ///
+    /// A read-only field cannot be edited, but its text can still be
+    /// selected and copied. The clear affordance is hidden in this mode.
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
         self
     }
 
@@ -253,9 +264,11 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
         resolve_component(ctx, self.theme.as_ref())
     }
 
-    fn text_area(&self, style: TextStyle) -> widgets::TextArea<true> {
-        widgets::TextArea::new_editable(&self.value)
-            .with_text_alignment(TextAlign::Start)
+    fn styled_area<const EDITABLE: bool>(
+        area: widgets::TextArea<EDITABLE>,
+        style: TextStyle,
+    ) -> widgets::TextArea<EDITABLE> {
+        area.with_text_alignment(TextAlign::Start)
             .with_style(StyleProperty::FontSize(style.font_size))
             .with_style(StyleProperty::FontWeight(style.font_weight))
             .with_style(StyleProperty::LineHeight(LineHeight::Absolute(
@@ -264,8 +277,16 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
             .with_style(StyleProperty::LetterSpacing(style.letter_spacing))
     }
 
+    fn text_area(&self, style: TextStyle) -> widgets::TextArea<true> {
+        Self::styled_area(widgets::TextArea::new_editable(&self.value), style)
+    }
+
+    fn read_only_area(&self, style: TextStyle) -> widgets::TextArea<false> {
+        Self::styled_area(widgets::TextArea::new_immutable(&self.value), style)
+    }
+
     fn effective_clear_zone(&self, theme: &TextInputTheme) -> Length {
-        if self.clearable && !self.value.is_empty() && !self.disabled {
+        if self.clearable && !self.value.is_empty() && !self.disabled && !self.read_only {
             theme.clear_zone
         } else {
             Length::ZERO
@@ -273,7 +294,7 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
     }
 
     fn clear_action(&self, app_state: &mut State) -> MessageResult<Action> {
-        if self.disabled || !self.clearable || self.value.is_empty() {
+        if self.disabled || self.read_only || !self.clearable || self.value.is_empty() {
             return MessageResult::Nop;
         }
         match &self.on_change {
@@ -376,20 +397,13 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         let theme = self.resolve_theme(ctx);
         let focus_ring = focus_ring(ctx);
 
-        let text_area = self.text_area(theme.text_style);
         let mut text_props = PropertySet::new();
         text_props.insert(ContentColor::new(theme.text_style.color));
 
-        let input =
-            widgets::TextInput::from_text_area(NewWidget::new(text_area).with_props(text_props))
-                .with_text_alignment(TextAlign::Start)
-                .with_clip(true)
-                .with_placeholder(self.placeholder.clone());
-
-        let mut props = PropertySet::new();
         // Masonry's default property set gives its TextInput a dark
         // background, border, corner radius and padding. The themed outer
         // widget owns all of those, so neutralize them on the inner input.
+        let mut props = PropertySet::new();
         props.insert(Background::Color(Color::TRANSPARENT));
         props.insert(BorderWidth {
             width: Length::ZERO,
@@ -410,19 +424,38 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         props.insert(PlaceholderColor::new(theme.placeholder_color));
 
         // Ensure that the actions from the inner TextArea are routed here.
-        let area_id = input.area_pod().id();
-        ctx.record_action_source(area_id);
-
-        let mut widget =
+        let mut widget = if self.read_only {
+            let area = self.read_only_area(theme.text_style);
+            let inner =
+                ReadOnlyText::from_text_area(NewWidget::new(area).with_props(text_props))
+                    .clip(true);
+            let area_id = inner.area_pod().id();
+            ctx.record_action_source(area_id);
+            ThemedTextInput::new_read_only(
+                NewWidget::new(inner).with_props(props),
+                theme.colors,
+            )
+        } else {
+            let input = widgets::TextInput::from_text_area(
+                NewWidget::new(self.text_area(theme.text_style)).with_props(text_props),
+            )
+            .with_text_alignment(TextAlign::Start)
+            .with_clip(true)
+            .with_placeholder(self.placeholder.clone());
+            let area_id = input.area_pod().id();
+            ctx.record_action_source(area_id);
             ThemedTextInput::new(NewWidget::new(input).with_props(props), theme.colors)
-                .disabled(self.disabled)
-                .error(self.error)
-                .metrics(theme.corner_radius, theme.min_height)
-                .border_width(theme.border_width)
-                .icon_gap(theme.icon_gap)
-                .clear_zone(self.effective_clear_zone(&theme))
-                .clear_color(theme.placeholder_color)
-                .focus_ring(focus_ring);
+        };
+
+        widget = widget
+            .disabled(self.disabled)
+            .error(self.error)
+            .metrics(theme.corner_radius, theme.min_height)
+            .border_width(theme.border_width)
+            .icon_gap(theme.icon_gap)
+            .clear_zone(self.effective_clear_zone(&theme))
+            .clear_color(theme.placeholder_color)
+            .focus_ring(focus_ring);
 
         let prefix_icon_state: Option<Box<dyn Any>> = match &self.prefix_icon {
             Some(icon) => {
@@ -483,6 +516,13 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         if self.disabled != prev.disabled {
             ThemedTextInput::set_disabled(&mut element, self.disabled);
         }
+        let inner_changed = self.read_only != prev.read_only;
+        if inner_changed {
+            // The inner text widget is swapped; its id changes, so action
+            // routing must be re-registered and styling re-applied below.
+            let area_id = ThemedTextInput::set_read_only(&mut element, self.read_only);
+            ctx.record_action_source(area_id);
+        }
         if (theme.corner_radius, theme.min_height)
             != (previous_theme.corner_radius, previous_theme.min_height)
         {
@@ -503,68 +543,77 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         if focus_ring != view_state.focus_ring {
             ThemedTextInput::set_focus_ring(&mut element, focus_ring);
         }
-        if self.placeholder != prev.placeholder {
+        if (self.placeholder != prev.placeholder || inner_changed) && !self.read_only {
             let mut input = ThemedTextInput::input_mut(&mut element);
+            let mut input = input.downcast::<widgets::TextInput>();
             widgets::TextInput::set_placeholder(&mut input, self.placeholder.clone());
         }
 
         ThemedTextInput::set_clear_zone(&mut element, self.effective_clear_zone(&theme));
 
-        if theme_changed {
+        if theme_changed || inner_changed {
             let mut input = ThemedTextInput::input_mut(&mut element);
-            if theme.caret_color != previous_theme.caret_color {
+            if inner_changed || theme.caret_color != previous_theme.caret_color {
                 input.insert_prop(CaretColor {
                     color: theme.caret_color,
                 });
             }
-            if theme.selection_color != previous_theme.selection_color {
+            if inner_changed || theme.selection_color != previous_theme.selection_color {
                 input.insert_prop(SelectionColor {
                     color: theme.selection_color,
                 });
             }
-            if theme.placeholder_color != previous_theme.placeholder_color {
+            if inner_changed || theme.placeholder_color != previous_theme.placeholder_color {
                 input.insert_prop(PlaceholderColor::new(theme.placeholder_color));
             }
         }
 
         {
-            let mut input = ThemedTextInput::input_mut(&mut element);
-            let mut text_area = widgets::TextInput::text_mut(&mut input);
-
             // Compare against the element's current text instead of the previous
             // prop value so edits already written back to the app state are not
             // reset during rebuilds.
-            if text_area.widget.text() != self.value.as_str() {
-                widgets::TextArea::reset_text(&mut text_area, &self.value);
+            if ThemedTextInput::text(&mut element) != self.value {
+                ThemedTextInput::reset_text(&mut element, &self.value);
             }
 
-            if theme.text_style != previous_theme.text_style {
-                if theme.text_style.color != previous_theme.text_style.color {
-                    text_area.insert_prop(ContentColor::new(theme.text_style.color));
+            if theme.text_style != previous_theme.text_style || inner_changed {
+                if inner_changed || theme.text_style.color != previous_theme.text_style.color {
+                    ThemedTextInput::insert_area_prop(
+                        &mut element,
+                        ContentColor::new(theme.text_style.color),
+                    );
                 }
-                if theme.text_style.font_size != previous_theme.text_style.font_size {
-                    widgets::TextArea::insert_style(
-                        &mut text_area,
+                if inner_changed
+                    || theme.text_style.font_size != previous_theme.text_style.font_size
+                {
+                    let _ = ThemedTextInput::insert_style(
+                        &mut element,
                         StyleProperty::FontSize(theme.text_style.font_size),
                     );
                 }
-                if theme.text_style.font_weight != previous_theme.text_style.font_weight {
-                    widgets::TextArea::insert_style(
-                        &mut text_area,
+                if inner_changed
+                    || theme.text_style.font_weight != previous_theme.text_style.font_weight
+                {
+                    let _ = ThemedTextInput::insert_style(
+                        &mut element,
                         StyleProperty::FontWeight(theme.text_style.font_weight),
                     );
                 }
-                if theme.text_style.line_height != previous_theme.text_style.line_height {
-                    widgets::TextArea::insert_style(
-                        &mut text_area,
+                if inner_changed
+                    || theme.text_style.line_height != previous_theme.text_style.line_height
+                {
+                    let _ = ThemedTextInput::insert_style(
+                        &mut element,
                         StyleProperty::LineHeight(LineHeight::Absolute(
                             theme.text_style.line_height,
                         )),
                     );
                 }
-                if theme.text_style.letter_spacing != previous_theme.text_style.letter_spacing {
-                    widgets::TextArea::insert_style(
-                        &mut text_area,
+                if inner_changed
+                    || theme.text_style.letter_spacing != previous_theme.text_style.letter_spacing
+                {
+                    let _ = ThemedTextInput::insert_style(
+                        &mut element,
                         StyleProperty::LetterSpacing(theme.text_style.letter_spacing),
                     );
                 }
@@ -691,8 +740,15 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         }
         {
             let mut input = ThemedTextInput::input_mut(&mut element);
-            let text_area = widgets::TextInput::text_mut(&mut input);
-            ctx.teardown_action_source(text_area);
+            if self.read_only {
+                let mut area = input.downcast::<ReadOnlyText>();
+                let area = ReadOnlyText::area_mut(&mut area);
+                ctx.teardown_action_source(area);
+            } else {
+                let mut input = input.downcast::<widgets::TextInput>();
+                let area = widgets::TextInput::text_mut(&mut input);
+                ctx.teardown_action_source(area);
+            }
         }
         ctx.teardown_action_source(element);
     }
@@ -839,6 +895,15 @@ mod tests {
 
         let not_clearable: TextInputView<(), ()> = text_input("query");
         assert_eq!(not_clearable.effective_clear_zone(&theme), Length::ZERO);
+
+        let read_only: TextInputView<(), ()> = text_input("query").clearable().read_only(true);
+        assert_eq!(read_only.effective_clear_zone(&theme), Length::ZERO);
+    }
+
+    #[test]
+    fn read_only_builder_preserves_value() {
+        let view: TextInputView<(), ()> = text_input("query").read_only(true);
+        assert!(view.read_only);
     }
 
     #[test]
@@ -872,5 +937,9 @@ mod tests {
             disabled.clear_action(&mut state),
             MessageResult::Nop
         ));
+
+        let read_only: TextInputView<String, ()> =
+            text_input("query").clearable().read_only(true);
+        assert!(matches!(read_only.clear_action(&mut state), MessageResult::Nop));
     }
 }

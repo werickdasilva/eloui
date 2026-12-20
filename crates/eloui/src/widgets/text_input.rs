@@ -1,17 +1,19 @@
 //! Low-level themed text input widget.
 
 use xilem::masonry::{
+    TextAlign,
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction,
         PaintCtx, PointerButton, PointerButtonEvent, PointerEvent, PropertiesMut, PropertiesRef,
-        QueryCtx, RegisterCtx, Update, UpdateCtx, Widget, WidgetId, WidgetMut, WidgetPod,
+        QueryCtx, RegisterCtx, StyleProperty, Update, UpdateCtx, Widget, WidgetId, WidgetMut,
+        WidgetPod, Property,
     },
     imaging::Painter,
     kurbo::{Axis, BezPath, Cap, Point, Rect, Size, Stroke},
     layout::{LayoutSize, LenReq, Length, SizeDef},
     properties::Padding,
-    widgets::TextInput as MasonryTextInput,
+    widgets::{TextArea as MasonryTextArea, TextInput as MasonryTextInput},
 };
 
 use crate::theme::FocusRing;
@@ -162,6 +164,120 @@ fn wrap_icon(icon: NewWidget<dyn Widget>) -> WidgetPod<dyn Widget> {
         .to_pod()
 }
 
+/// A read-only single-line text widget used inside [`TextInput`] when it is
+/// in read-only mode.
+///
+/// It wraps Masonry's [`TextArea<false>`](MasonryTextArea), which supports
+/// text selection and copying but rejects all edits. Like Masonry's
+/// `TextInput`, it clips overflowing text to its bounds.
+pub struct ReadOnlyText {
+    area: WidgetPod<MasonryTextArea<false>>,
+    clip: bool,
+}
+
+impl ReadOnlyText {
+    /// Creates a read-only text widget with the given text.
+    pub fn new(text: &str) -> Self {
+        Self::from_text_area(NewWidget::new(MasonryTextArea::new_immutable(text)))
+    }
+
+    /// Creates a read-only text widget from a configured text area.
+    pub fn from_text_area(area: NewWidget<MasonryTextArea<false>>) -> Self {
+        Self {
+            area: area.to_pod(),
+            clip: false,
+        }
+    }
+
+    /// Sets whether text overflowing the widget's bounds is clipped.
+    pub fn clip(mut self, clip: bool) -> Self {
+        self.clip = clip;
+        self
+    }
+
+    /// Returns a reference to the inner text area pod.
+    pub fn area_pod(&self) -> &WidgetPod<MasonryTextArea<false>> {
+        &self.area
+    }
+
+    /// Returns a mutable reference to the inner text area.
+    pub fn area_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, MasonryTextArea<false>> {
+        this.ctx.get_mut(&mut this.widget.area)
+    }
+}
+
+impl Widget for ReadOnlyText {
+    type Action = NoAction;
+
+    fn register_children(&mut self, ctx: &mut RegisterCtx<'_>) {
+        ctx.register_child(&mut self.area);
+    }
+
+    fn measure(
+        &mut self,
+        ctx: &mut MeasureCtx<'_>,
+        _props: &PropertiesRef<'_>,
+        axis: Axis,
+        len_req: LenReq,
+        cross_length: Option<Length>,
+    ) -> Length {
+        match len_req {
+            LenReq::MaxContent | LenReq::MinContent => {
+                let auto_length = len_req.into();
+                let context_size = LayoutSize::maybe(axis.cross(), cross_length);
+                ctx.compute_length(&mut self.area, auto_length, context_size, axis, cross_length)
+            }
+            LenReq::FitContent(space) => space,
+        }
+    }
+
+    fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
+        ctx.run_layout(&mut self.area, size);
+        ctx.place_child(&mut self.area, Point::ORIGIN);
+        ctx.derive_baselines(&self.area);
+
+        if self.clip {
+            ctx.set_clip_path(size.to_rect());
+        } else {
+            ctx.clear_clip_path();
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _ctx: &mut PaintCtx<'_>,
+        _props: &PropertiesRef<'_>,
+        _painter: &mut Painter<'_>,
+    ) {
+    }
+
+    fn children_ids(&self) -> ChildrenIds {
+        ChildrenIds::from_slice(&[self.area.id()])
+    }
+
+    fn propagates_pointer_interaction(&self) -> bool {
+        // The child text area must be hit-testable for selection to work.
+        true
+    }
+
+    fn accepts_focus(&self) -> bool {
+        false
+    }
+
+    fn accessibility_role(&self) -> Role {
+        Role::TextInput
+    }
+
+    fn accessibility(
+        &mut self,
+        _ctx: &mut AccessCtx<'_>,
+        _props: &PropertiesRef<'_>,
+        node: &mut Node,
+    ) {
+        node.set_read_only();
+    }
+}
+
 /// A single-line text input widget with themed colors and a focus ring.
 ///
 /// This widget wraps Masonry's
@@ -173,10 +289,11 @@ fn wrap_icon(icon: NewWidget<dyn Widget>) -> WidgetPod<dyn Widget> {
 /// The higher-level [`TextInputView`](crate::view::TextInputView) creates this
 /// widget and supplies its initial text, typography and callbacks.
 pub struct TextInput {
-    input: WidgetPod<MasonryTextInput>,
+    input: WidgetPod<dyn Widget>,
     prefix_icon: Option<WidgetPod<dyn Widget>>,
     suffix_icon: Option<WidgetPod<dyn Widget>>,
     text_area_id: WidgetId,
+    read_only: bool,
     icon_gap: Length,
     clear_zone: Length,
     clear_color: xilem::Color,
@@ -194,12 +311,28 @@ impl TextInput {
     /// Creates a text input wrapping a Masonry [`TextInput`].
     pub fn new(input: NewWidget<MasonryTextInput>, colors: TextInputStateColors) -> Self {
         let text_area_id = input.widget.area_pod().id();
+        Self::with_inner(input.erased(), colors, text_area_id, false)
+    }
+
+    /// Creates a read-only text input wrapping a [`ReadOnlyText`].
+    pub fn new_read_only(input: NewWidget<ReadOnlyText>, colors: TextInputStateColors) -> Self {
+        let text_area_id = input.widget.area_pod().id();
+        Self::with_inner(input.erased(), colors, text_area_id, true)
+    }
+
+    fn with_inner(
+        input: NewWidget<dyn Widget>,
+        colors: TextInputStateColors,
+        text_area_id: WidgetId,
+        read_only: bool,
+    ) -> Self {
         let clear_color = colors.normal.border;
         Self {
             input: input.to_pod(),
             prefix_icon: None,
             suffix_icon: None,
             text_area_id,
+            read_only,
             icon_gap: Length::ZERO,
             clear_zone: Length::ZERO,
             clear_color,
@@ -277,8 +410,14 @@ impl TextInput {
         self
     }
 
-    /// Returns a mutable reference to the inner Masonry text input.
-    pub fn input_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, MasonryTextInput> {
+    /// Returns a mutable reference to the inner text widget.
+    ///
+    /// The concrete type depends on the read-only state: it is Masonry's
+    /// [`TextInput`](MasonryTextInput) when editable and [`ReadOnlyText`]
+    /// when read-only. Use the [`TextInput::text`], [`TextInput::reset_text`]
+    /// and [`TextInput::insert_style`] helpers to access the text area in a
+    /// mode-agnostic way.
+    pub fn input_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, dyn Widget> {
         this.ctx.get_mut(&mut this.widget.input)
     }
 
@@ -355,6 +494,119 @@ impl TextInput {
             this.ctx.set_disabled(disabled);
             this.ctx.request_pre_paint();
             this.ctx.request_cursor_icon_change();
+        }
+    }
+
+    /// Updates the read-only state at runtime.
+    ///
+    /// Switching modes replaces the inner text widget while preserving its
+    /// text, but selection, placeholder and text styles are reset; callers
+    /// should re-apply styling after this call. Returns the [`WidgetId`] of
+    /// the new inner text area, which changes on every swap.
+    pub fn set_read_only(this: &mut WidgetMut<'_, Self>, read_only: bool) -> WidgetId {
+        if this.widget.read_only == read_only {
+            return this.widget.text_area_id;
+        }
+
+        // Read the text before flipping the flag: the helpers below pick the
+        // inner widget type based on `read_only`.
+        let text = Self::text(this);
+        this.widget.read_only = read_only;
+        let (input, text_area_id) = if read_only {
+            let widget = ReadOnlyText::from_text_area(NewWidget::new(
+                MasonryTextArea::new_immutable(&text).with_text_alignment(TextAlign::Start),
+            ))
+            .clip(true);
+            let id = widget.area_pod().id();
+            (NewWidget::new(widget).erased(), id)
+        } else {
+            let widget = MasonryTextInput::new(&text)
+                .with_clip(true)
+                .with_text_alignment(TextAlign::Start);
+            let id = widget.area_pod().id();
+            (NewWidget::new(widget).erased(), id)
+        };
+        this.widget.text_area_id = text_area_id;
+        let old = std::mem::replace(&mut this.widget.input, input.to_pod());
+        this.ctx.remove_child(old);
+        this.ctx.children_changed();
+        this.ctx.request_layout();
+        text_area_id
+    }
+
+    /// Returns the text currently shown in the inner text area.
+    pub fn text(this: &mut WidgetMut<'_, Self>) -> String {
+        let mut input = this.ctx.get_mut(&mut this.widget.input);
+        if this.widget.read_only {
+            let mut area = input.downcast::<ReadOnlyText>();
+            let area = ReadOnlyText::area_mut(&mut area);
+            area.widget.text().to_string()
+        } else {
+            let mut input = input.downcast::<MasonryTextInput>();
+            let area = MasonryTextInput::text_mut(&mut input);
+            area.widget.text().to_string()
+        }
+    }
+
+    /// Replaces the text of the inner text area.
+    pub fn reset_text(this: &mut WidgetMut<'_, Self>, text: &str) {
+        let mut input = this.ctx.get_mut(&mut this.widget.input);
+        if this.widget.read_only {
+            let mut area = input.downcast::<ReadOnlyText>();
+            let mut area = ReadOnlyText::area_mut(&mut area);
+            MasonryTextArea::reset_text(&mut area, text);
+        } else {
+            let mut input = input.downcast::<MasonryTextInput>();
+            let mut area = MasonryTextInput::text_mut(&mut input);
+            MasonryTextArea::reset_text(&mut area, text);
+        }
+    }
+
+    /// Inserts a parley style on the inner text area.
+    pub fn insert_style(
+        this: &mut WidgetMut<'_, Self>,
+        style: StyleProperty,
+    ) -> Option<StyleProperty> {
+        let mut input = this.ctx.get_mut(&mut this.widget.input);
+        if this.widget.read_only {
+            let mut area = input.downcast::<ReadOnlyText>();
+            let mut area = ReadOnlyText::area_mut(&mut area);
+            MasonryTextArea::insert_style(&mut area, style)
+        } else {
+            let mut input = input.downcast::<MasonryTextInput>();
+            let mut area = MasonryTextInput::text_mut(&mut input);
+            MasonryTextArea::insert_style(&mut area, style)
+        }
+    }
+
+    /// Inserts a property on the inner text area.
+    pub fn insert_area_prop<P: Property>(
+        this: &mut WidgetMut<'_, Self>,
+        prop: P,
+    ) -> Option<P> {
+        let mut input = this.ctx.get_mut(&mut this.widget.input);
+        if this.widget.read_only {
+            let mut area = input.downcast::<ReadOnlyText>();
+            let mut area = ReadOnlyText::area_mut(&mut area);
+            area.insert_prop(prop)
+        } else {
+            let mut input = input.downcast::<MasonryTextInput>();
+            let mut area = MasonryTextInput::text_mut(&mut input);
+            area.insert_prop(prop)
+        }
+    }
+
+    /// Returns the [`WidgetId`] of the inner text area.
+    pub fn text_area_id(this: &WidgetMut<'_, Self>) -> WidgetId {
+        this.widget.text_area_id
+    }
+
+    /// The clear affordance width; always zero while read-only.
+    fn effective_clear_zone(&self) -> Length {
+        if self.read_only {
+            Length::ZERO
+        } else {
+            self.clear_zone
         }
     }
 
@@ -457,7 +709,7 @@ impl Widget for TextInput {
             }) => {
                 // Clicking the padding or an icon should focus the text area.
                 ctx.set_focus(self.text_area_id);
-                if self.is_over_clear_zone(ctx, state.position) {
+                if !self.read_only && self.is_over_clear_zone(ctx, state.position) {
                     ctx.capture_pointer();
                 }
             }
@@ -465,7 +717,8 @@ impl Widget for TextInput {
                 button: None | Some(PointerButton::Primary),
                 state,
                 ..
-            }) if ctx.is_active()
+            }) if !self.read_only
+                && ctx.is_active()
                 && ctx.is_hovered()
                 && self.is_over_clear_zone(ctx, state.position) =>
             {
@@ -510,7 +763,7 @@ impl Widget for TextInput {
         match axis {
             Axis::Horizontal => {
                 let gap = self.icon_gap;
-                let mut fixed = self.clear_zone;
+                let mut fixed = self.effective_clear_zone();
                 if let Some(prefix) = self.prefix_icon.as_mut() {
                     let prefix_length = ctx.compute_length(
                         prefix,
@@ -579,7 +832,7 @@ impl Widget for TextInput {
 
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
         let gap = self.icon_gap.get().max(0.0);
-        let clear_zone = self.clear_zone.get().max(0.0);
+        let clear_zone = self.effective_clear_zone().get().max(0.0);
         let available_width = (size.width - clear_zone).max(0.0);
         let max_content = Size::new(available_width, size.height);
         let prefix_size = self
@@ -645,7 +898,7 @@ impl Widget for TextInput {
             painter.stroke(border_rect, &stroke, colors.border).draw();
         }
 
-        let clear_zone = self.clear_zone.get();
+        let clear_zone = self.effective_clear_zone().get();
         if clear_zone > 0.0 {
             let color = if self.disabled || ctx.is_disabled() {
                 self.colors.disabled.border
@@ -701,7 +954,7 @@ impl Widget for TextInput {
         if self.disabled || ctx.is_disabled() {
             return CursorIcon::NotAllowed;
         }
-        let clear_zone = self.clear_zone.get();
+        let clear_zone = self.effective_clear_zone().get();
         if clear_zone > 0.0 {
             let local = ctx.to_local(pos);
             let content = ctx.content_box();
@@ -735,15 +988,24 @@ impl Widget for TextInput {
     }
 
     fn accessibility_role(&self) -> Role {
-        Role::GenericContainer
+        // In editable mode the inner Masonry TextInput provides the text
+        // input node; in read-only mode this widget is the accessible field.
+        if self.read_only {
+            Role::TextInput
+        } else {
+            Role::GenericContainer
+        }
     }
 
     fn accessibility(
         &mut self,
         _ctx: &mut AccessCtx<'_>,
         _props: &PropertiesRef<'_>,
-        _node: &mut Node,
+        node: &mut Node,
     ) {
+        if self.read_only {
+            node.set_read_only();
+        }
     }
 }
 
@@ -759,6 +1021,10 @@ mod tests {
 
     fn test_input() -> TextInput {
         TextInput::new(NewWidget::new(MasonryTextInput::new("")), test_colors())
+    }
+
+    fn read_only_input() -> TextInput {
+        TextInput::new_read_only(NewWidget::new(ReadOnlyText::new("hello")), test_colors())
     }
 
     #[test]
@@ -787,5 +1053,89 @@ mod tests {
         assert_eq!(input.clear_color, xilem::Color::BLACK);
         assert_eq!(input.border_width, Length::px(2.0));
         assert_eq!(input.children_ids().len(), 3);
+    }
+
+    #[test]
+    fn read_only_constructor_uses_read_only_inner() {
+        let input = read_only_input();
+        assert!(input.read_only);
+        assert!(!test_input().read_only);
+        assert_eq!(input.children_ids().len(), 1);
+    }
+
+    mod interaction {
+        use super::*;
+        use crate::widgets::test_support;
+        use xilem::masonry::{
+            core::{
+                PointerButton, TextEvent,
+                keyboard::{Key, NamedKey},
+            },
+            widgets::TextAction,
+        };
+
+        fn editable_input() -> TextInput {
+            TextInput::new(NewWidget::new(MasonryTextInput::new("hello")), test_colors())
+        }
+
+        #[test]
+        fn typing_edits_editable_input() {
+            let mut harness = test_support::harness(editable_input());
+            let tag = harness.root_tag();
+
+            // The inner text area covers the widget's center, so use the
+            // unchecked move: the pointer event reaches the text area either
+            // way, which is what focuses it for keyboard input.
+            harness.mouse_move_to_unchecked(tag);
+            harness.mouse_button_press(Some(PointerButton::Primary));
+            harness.mouse_button_release(Some(PointerButton::Primary));
+            harness.process_text_event(TextEvent::key_down(Key::Character("x".into())));
+
+            assert!(harness.pop_action::<TextAction>().is_some());
+        }
+
+        #[test]
+        fn read_only_input_ignores_typing_and_deletion() {
+            let mut harness = test_support::harness(read_only_input());
+            let tag = harness.root_tag();
+
+            harness.mouse_move_to_unchecked(tag);
+            harness.mouse_button_press(Some(PointerButton::Primary));
+            harness.mouse_button_release(Some(PointerButton::Primary));
+            harness.process_text_event(TextEvent::key_down(Key::Character("x".into())));
+            harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::Backspace)));
+
+            assert!(harness.pop_action_erased().is_none());
+            harness.edit_root_widget(|mut input| {
+                assert_eq!(TextInput::text(&mut input), "hello");
+            });
+        }
+
+        #[test]
+        fn set_read_only_swaps_inner_widget_and_preserves_text() {
+            let mut harness = test_support::harness(editable_input());
+
+            // Each edit_root_widget call runs an update pass afterwards, so
+            // the replacement child is registered before the next call.
+            harness.edit_root_widget(|mut input| {
+                assert!(!input.widget.read_only);
+                let editable_area_id = TextInput::text_area_id(&input);
+                let read_only_area_id = TextInput::set_read_only(&mut input, true);
+                assert!(input.widget.read_only);
+                assert_ne!(editable_area_id, read_only_area_id);
+            });
+
+            harness.edit_root_widget(|mut input| {
+                assert_eq!(TextInput::text(&mut input), "hello");
+                let read_only_area_id = TextInput::text_area_id(&input);
+                let restored_area_id = TextInput::set_read_only(&mut input, false);
+                assert_ne!(read_only_area_id, restored_area_id);
+            });
+
+            harness.edit_root_widget(|mut input| {
+                assert!(!input.widget.read_only);
+                assert_eq!(TextInput::text(&mut input), "hello");
+            });
+        }
     }
 }
