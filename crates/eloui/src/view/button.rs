@@ -89,6 +89,8 @@ pub struct ButtonSizeStyle {
     pub padding_vertical: Length,
     /// Horizontal padding.
     pub padding_horizontal: Length,
+    /// Box size of the loading spinner shown while [`ButtonView::loading`] is set.
+    pub loading_size: Length,
 }
 
 impl ButtonSizeStyle {
@@ -244,18 +246,21 @@ impl ButtonTheme {
                 line_height: 16.0,
                 padding_vertical: Length::px(4.0),
                 padding_horizontal: Length::px(8.0),
+                loading_size: Length::px(16.0),
             },
             medium: ButtonSizeStyle {
                 text_size: 14.0,
                 line_height: 20.0,
                 padding_vertical: Length::px(8.0),
                 padding_horizontal: Length::px(12.0),
+                loading_size: Length::px(20.0),
             },
             large: ButtonSizeStyle {
                 text_size: 16.0,
                 line_height: 24.0,
                 padding_vertical: Length::px(12.0),
                 padding_horizontal: Length::px(16.0),
+                loading_size: Length::px(24.0),
             },
         }
     }
@@ -307,6 +312,7 @@ pub fn button<State: 'static, Action: 'static>(
         icon_position: ButtonIconPosition::Left,
         on_press: None,
         disabled: false,
+        loading: false,
         theme: None,
         phantom: PhantomData,
     }
@@ -324,6 +330,7 @@ pub struct ButtonView<State: 'static, Action: 'static> {
     icon_position: ButtonIconPosition,
     on_press: Option<PressCallback<State, Action>>,
     disabled: bool,
+    loading: bool,
     theme: Option<ButtonTheme>,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
@@ -404,6 +411,16 @@ impl<State: 'static, Action: 'static> ButtonView<State, Action> {
     /// Sets whether the button is disabled.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Sets whether the button is in a loading state.
+    ///
+    /// While loading, the button ignores activation and shows an animated
+    /// spinner in place of its label and icon. The spinner size comes from
+    /// the active [`ButtonSize`] style.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
         self
     }
 
@@ -537,7 +554,9 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
         .icon_position(self.icon_position)
         .icon_gap(theme.icon_gap)
         .focus_ring(focus_ring)
-        .disabled(self.disabled);
+        .disabled(self.disabled)
+        .loading(self.loading)
+        .loading_size(self.size.style(&theme).loading_size);
 
         let icon_state: Option<Box<dyn Any>> = match &self.icon {
             Some(icon) => {
@@ -596,9 +615,13 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
         }
         if theme_changed || self.size != prev.size {
             element.insert_prop(self.size.style(&theme).padding());
+            Button::set_loading_size(&mut element, self.size.style(&theme).loading_size);
         }
         if self.disabled != prev.disabled {
             Button::set_disabled(&mut element, self.disabled);
+        }
+        if self.loading != prev.loading {
+            Button::set_loading(&mut element, self.loading);
         }
 
         let label_view = self.styled_label(&theme);
@@ -792,6 +815,7 @@ mod tests {
         let view: ButtonView<(), ()> = button("Save");
         assert!(view.icon.is_none());
         assert_eq!(view.icon_position, ButtonIconPosition::Left);
+        assert!(!view.loading);
         assert_eq!(ButtonIconPosition::default(), ButtonIconPosition::Left);
         assert_eq!(
             ButtonTheme::default().icon_gap,
@@ -806,5 +830,12 @@ mod tests {
             .icon_position(ButtonIconPosition::Right);
         assert!(view.icon.is_some());
         assert_eq!(view.icon_position, ButtonIconPosition::Right);
+    }
+
+    #[test]
+    fn button_loading_builder_preserves_value() {
+        let view: ButtonView<(), ()> = button("Save").loading(true);
+        assert!(view.loading);
+        assert_eq!(ButtonTheme::default().medium.loading_size, Length::px(20.0));
     }
 }

@@ -50,6 +50,7 @@ impl IconSource for DemoIcon {
 struct AppState {
     theme: ThemeStore,
     count: u32,
+    loading: bool,
 }
 
 fn toggle_theme(state: &mut AppState) {
@@ -63,6 +64,10 @@ fn toggle_theme(state: &mut AppState) {
 
 fn increment(state: &mut AppState) {
     state.count += 1;
+}
+
+fn toggle_loading(state: &mut AppState) {
+    state.loading = !state.loading;
 }
 
 fn variant_section() -> impl WidgetView<AppState> + use<> {
@@ -99,6 +104,36 @@ fn size_section() -> impl WidgetView<AppState> + use<> {
                 .size(ButtonSize::Medium),
             button("Large").on_press(increment).size(ButtonSize::Large),
             button("Disabled").on_press(increment).disabled(true),
+        ))
+        .gap(Length::px(8.0)),
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Start)
+    .gap(Length::px(8.0))
+}
+
+fn loading_section(loading: bool) -> impl WidgetView<AppState> + use<> {
+    let toggle_label = if loading {
+        "Stop loading"
+    } else {
+        "Simulate loading"
+    };
+    flex_col((
+        text("Loading")
+            .variant(TextVariant::TitleMedium)
+            .color_role(ColorRole::Primary),
+        text("A loading button ignores activation and shows a spinner.")
+            .variant(TextVariant::BodyMedium),
+        flex_row((
+            button("Save").loading(loading).on_press(increment),
+            button("Small")
+                .size(ButtonSize::Small)
+                .loading(loading)
+                .on_press(increment),
+            button("Large")
+                .size(ButtonSize::Large)
+                .loading(loading)
+                .on_press(increment),
+            button(toggle_label).on_press(toggle_loading).outline(),
         ))
         .gap(Length::px(8.0)),
     ))
@@ -167,6 +202,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         "Switch to dark theme"
     };
     let count = state.count;
+    let loading = state.loading;
     let on_primary = theme.color(ColorRole::OnPrimary);
     let on_surface = theme.color(ColorRole::OnSurface);
 
@@ -180,6 +216,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         button(toggle_label).on_press(toggle_theme).primary(),
         variant_section(),
         size_section(),
+        loading_section(loading),
         callback_section(),
         icon_section(on_primary, on_surface),
     ))
@@ -199,7 +236,11 @@ fn main() -> Result<(), EventLoopError> {
     let base_color = theme.current().color(ColorRole::Surface);
 
     let app = Xilem::new_simple(
-        AppState { theme, count: 0 },
+        AppState {
+            theme,
+            count: 0,
+            loading: false,
+        },
         app_logic,
         WindowOptions::new("eloui button example")
             .with_initial_inner_size(LogicalSize::new(720.0, 700.0)),

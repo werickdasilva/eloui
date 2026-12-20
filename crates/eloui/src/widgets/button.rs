@@ -1,5 +1,7 @@
 //! Low-level themed button widget.
 
+use std::time::Duration;
+
 use xilem::masonry::{
     accesskit::{Action as AccessAction, Node, Role},
     core::{
@@ -16,7 +18,10 @@ use xilem::masonry::{
 };
 
 use crate::theme::FocusRing;
-use crate::widgets::paint_focus_ring;
+use crate::widgets::{Spinner, SpinnerColors, paint_focus_ring};
+
+/// The rotation period of the loading spinner.
+const LOADING_SPINNER_DURATION: Duration = Duration::from_millis(1000);
 
 /// The colors of a [`Button`] in a single interaction state.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,6 +103,9 @@ pub struct Button {
     border_width: Length,
     focus_ring: FocusRing,
     disabled: bool,
+    loading: bool,
+    loading_size: Length,
+    spinner: WidgetPod<Spinner>,
 }
 
 impl Button {
@@ -118,6 +126,16 @@ impl Button {
             border_width,
             focus_ring: FocusRing::default(),
             disabled: false,
+            loading: false,
+            loading_size: Length::px(20.0),
+            spinner: NewWidget::new(
+                Spinner::new(SpinnerColors::new(
+                    xilem::Color::TRANSPARENT,
+                    xilem::Color::BLACK,
+                ))
+                .duration(Duration::ZERO),
+            )
+            .to_pod(),
         }
     }
 
@@ -148,6 +166,21 @@ impl Button {
     /// Sets whether the button is disabled.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Sets whether the button is in a loading state.
+    ///
+    /// While loading, the button ignores pointer, keyboard and accessibility
+    /// activation and shows an animated spinner in place of its content.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
+    }
+
+    /// Sets the box size of the loading spinner.
+    pub fn loading_size(mut self, size: Length) -> Self {
+        self.loading_size = size;
         self
     }
 
@@ -193,6 +226,7 @@ impl Button {
         }
         this.widget.colors = colors;
         Self::sync_label_color(this);
+        Self::sync_spinner(this);
         this.ctx.request_pre_paint();
     }
 
@@ -230,8 +264,30 @@ impl Button {
         }
         this.widget.disabled = disabled;
         Self::sync_label_color(this);
+        Self::sync_spinner(this);
         this.ctx.request_pre_paint();
         this.ctx.request_cursor_icon_change();
+    }
+
+    /// Updates the loading state at runtime.
+    pub fn set_loading(this: &mut WidgetMut<'_, Self>, loading: bool) {
+        if this.widget.loading == loading {
+            return;
+        }
+        this.widget.loading = loading;
+        Self::sync_spinner(this);
+        this.ctx.request_layout();
+        this.ctx.request_pre_paint();
+        this.ctx.request_cursor_icon_change();
+    }
+
+    /// Updates the loading spinner's box size at runtime.
+    pub fn set_loading_size(this: &mut WidgetMut<'_, Self>, size: Length) {
+        if this.widget.loading_size == size {
+            return;
+        }
+        this.widget.loading_size = size;
+        this.ctx.request_layout();
     }
 
     /// Returns a mutable reference to the label child.
@@ -276,6 +332,42 @@ impl Button {
                 label.insert_prop(ContentColor::new(foreground));
             });
     }
+
+    /// The spinner colors and rotation period matching the current state.
+    fn spinner_feedback(
+        is_disabled: bool,
+        is_active: bool,
+        is_hovered: bool,
+        colors: StatefulButtonColors,
+        loading: bool,
+    ) -> (SpinnerColors, Duration) {
+        let foreground =
+            Self::state_colors(is_disabled, is_active, is_hovered, colors).foreground;
+        (
+            SpinnerColors::new(foreground.with_alpha(0.3), foreground),
+            if loading {
+                LOADING_SPINNER_DURATION
+            } else {
+                Duration::ZERO
+            },
+        )
+    }
+
+    /// Pushes the current spinner colors and animation state to the child.
+    fn sync_spinner(this: &mut WidgetMut<'_, Self>) {
+        let (colors, duration) = Self::spinner_feedback(
+            this.widget.disabled || this.ctx.is_disabled(),
+            this.ctx.is_active(),
+            this.ctx.is_hovered(),
+            this.widget.colors,
+            this.widget.loading,
+        );
+        this.ctx
+            .mutate_child_later(&mut this.widget.spinner, move |mut spinner| {
+                Spinner::set_colors(&mut spinner, colors);
+                Spinner::set_duration(&mut spinner, duration);
+            });
+    }
 }
 
 impl Widget for Button {
@@ -287,7 +379,7 @@ impl Widget for Button {
         _props: &mut PropertiesMut<'_>,
         event: &PointerEvent,
     ) {
-        if self.disabled || ctx.is_disabled() {
+        if self.disabled || self.loading || ctx.is_disabled() {
             return;
         }
 
@@ -313,7 +405,7 @@ impl Widget for Button {
         _props: &mut PropertiesMut<'_>,
         event: &TextEvent,
     ) {
-        if self.disabled || ctx.is_disabled() {
+        if self.disabled || self.loading || ctx.is_disabled() {
             return;
         }
 
@@ -335,7 +427,7 @@ impl Widget for Button {
         _props: &mut PropertiesMut<'_>,
         event: &AccessEvent,
     ) {
-        if self.disabled || ctx.is_disabled() {
+        if self.disabled || self.loading || ctx.is_disabled() {
             return;
         }
         if event.action == AccessAction::Click {
@@ -345,6 +437,19 @@ impl Widget for Button {
 
     fn update(&mut self, ctx: &mut UpdateCtx<'_>, _props: &mut PropertiesMut<'_>, event: &Update) {
         match event {
+            Update::WidgetAdded => {
+                let (colors, duration) = Self::spinner_feedback(
+                    self.disabled || ctx.is_disabled(),
+                    ctx.is_active(),
+                    ctx.is_hovered(),
+                    self.colors,
+                    self.loading,
+                );
+                ctx.mutate_child_later(&mut self.spinner, move |mut spinner| {
+                    Spinner::set_colors(&mut spinner, colors);
+                    Spinner::set_duration(&mut spinner, duration);
+                });
+            }
             Update::HoveredChanged(_)
             | Update::ActiveChanged(_)
             | Update::DisabledChanged(_)
@@ -359,6 +464,16 @@ impl Widget for Button {
                 ctx.mutate_child_later(&mut self.label, move |mut label| {
                     label.insert_prop(ContentColor::new(foreground));
                 });
+                let (colors, _) = Self::spinner_feedback(
+                    self.disabled || ctx.is_disabled(),
+                    ctx.is_active(),
+                    ctx.is_hovered(),
+                    self.colors,
+                    self.loading,
+                );
+                ctx.mutate_child_later(&mut self.spinner, move |mut spinner| {
+                    Spinner::set_colors(&mut spinner, colors);
+                });
                 ctx.request_pre_paint();
             }
             _ => {}
@@ -370,6 +485,7 @@ impl Widget for Button {
         if let Some(icon) = &mut self.icon {
             ctx.register_child(icon);
         }
+        ctx.register_child(&mut self.spinner);
     }
 
     fn measure(
@@ -428,6 +544,28 @@ impl Widget for Button {
     }
 
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
+        // While loading the content children are stashed and only the spinner
+        // is laid out, centered in the button's box.
+        ctx.set_stashed(&mut self.label, self.loading);
+        if let Some(icon) = &mut self.icon {
+            ctx.set_stashed(icon, self.loading);
+        }
+        ctx.set_stashed(&mut self.spinner, !self.loading);
+
+        if self.loading {
+            let side = self
+                .loading_size
+                .get()
+                .min(size.width)
+                .min(size.height)
+                .max(0.0);
+            ctx.run_layout(&mut self.spinner, Size::new(side, side));
+            let origin = Point::new((size.width - side) * 0.5, (size.height - side) * 0.5);
+            ctx.place_child(&mut self.spinner, origin);
+            ctx.clear_baselines();
+            return;
+        }
+
         let Some(icon) = self.icon.as_mut() else {
             let label_size = ctx.compute_size(&mut self.label, SizeDef::fit(size), size.into());
             ctx.run_layout(&mut self.label, label_size);
@@ -508,7 +646,7 @@ impl Widget for Button {
     }
 
     fn get_cursor(&self, ctx: &QueryCtx<'_>, _pos: Point) -> CursorIcon {
-        if self.disabled || ctx.is_disabled() {
+        if self.disabled || self.loading || ctx.is_disabled() {
             CursorIcon::NotAllowed
         } else {
             CursorIcon::Pointer
@@ -529,10 +667,12 @@ impl Widget for Button {
     }
 
     fn children_ids(&self) -> ChildrenIds {
-        match &self.icon {
+        let mut ids = match &self.icon {
             Some(icon) => ChildrenIds::from_slice(&[self.label.id(), icon.id()]),
             None => ChildrenIds::from_slice(&[self.label.id()]),
-        }
+        };
+        ids.push(self.spinner.id());
+        ids
     }
 
     fn propagates_pointer_interaction(&self) -> bool {
@@ -585,7 +725,22 @@ mod tests {
         assert!(button.icon.is_some());
         assert_eq!(button.icon_position, ButtonIconPosition::Right);
         assert_eq!(button.icon_gap, Length::px(6.0));
-        assert_eq!(button.children_ids().len(), 2);
+        // Label, icon and the (stashed) loading spinner.
+        assert_eq!(button.children_ids().len(), 3);
+    }
+
+    #[test]
+    fn loading_options_preserve_values() {
+        let button = Button::new(
+            Label::new("Label").prepare().erased(),
+            test_colors(),
+            Length::px(8.0),
+            Length::px(1.0),
+        )
+        .loading(true)
+        .loading_size(Length::px(24.0));
+        assert!(button.loading);
+        assert_eq!(button.loading_size, Length::px(24.0));
     }
 
     mod interaction {
@@ -632,6 +787,36 @@ mod tests {
 
             harness.process_text_event(TextEvent::key_up(Key::Named(NamedKey::Enter)));
             assert!(harness.pop_action::<ButtonPress>().is_some());
+        }
+
+        #[test]
+        fn loading_button_ignores_pointer_and_keyboard() {
+            let mut harness = test_support::harness(button(false).loading(true));
+            let tag = harness.root_tag();
+
+            harness.mouse_click_on(tag, Some(PointerButton::Primary));
+            assert!(harness.pop_action_erased().is_none());
+
+            harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+            assert!(harness.pop_action_erased().is_none());
+        }
+
+        #[test]
+        fn loading_stashes_content_and_unstashes_spinner() {
+            let harness = test_support::harness(button(false).loading(true));
+            let children = harness.root_widget().children();
+
+            let spinner = children
+                .iter()
+                .find_map(|child| child.downcast::<Spinner>())
+                .expect("loading button should have a spinner child");
+            assert!(!spinner.ctx().is_stashed());
+
+            let content_stashed = children
+                .iter()
+                .filter(|child| child.downcast::<Spinner>().is_none())
+                .all(|child| child.ctx().is_stashed());
+            assert!(content_stashed, "label should be stashed while loading");
         }
 
         #[test]
