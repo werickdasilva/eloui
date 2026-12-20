@@ -625,4 +625,115 @@ mod tests {
         assert_eq!(tag.icon_gap, Length::px(4.0));
         assert_eq!(tag.children_ids().len(), 2);
     }
+
+    mod interaction {
+        use super::*;
+        use crate::widgets::test_support;
+        use xilem::masonry::{
+            core::{
+                PointerButton, TextEvent,
+                keyboard::{Key, NamedKey},
+            },
+            kurbo::Point,
+        };
+
+        fn tag(disabled: bool, close_zone: Length) -> Tag {
+            Tag::new(
+                test_support::label("Tag"),
+                test_support::stateful_button_colors(),
+                test_support::stateful_button_colors(),
+            )
+            .close_zone(close_zone)
+            .disabled(disabled)
+        }
+
+        /// A point inside the widget's border box, in window coordinates.
+        fn point_in_widget(
+            harness: &xilem::masonry::testing::TestHarness<Tag>,
+            x_offset: f64,
+        ) -> Point {
+            let widget = harness.root_widget();
+            let rect = widget.ctx().border_box();
+            let transform = widget.ctx().window_transform();
+            transform * Point::new(x_offset, rect.center().y)
+        }
+
+        fn click_at(harness: &mut xilem::masonry::testing::TestHarness<Tag>, pos: Point) {
+            harness.mouse_move(pos);
+            harness.mouse_button_press(Some(PointerButton::Primary));
+            harness.mouse_button_release(Some(PointerButton::Primary));
+        }
+
+        #[test]
+        fn click_on_body_emits_click_action() {
+            let mut harness = test_support::harness(tag(false, Length::ZERO));
+            let tag = harness.root_tag();
+            let id = harness.root_id();
+
+            harness.mouse_click_on(tag, Some(PointerButton::Primary));
+            assert_eq!(
+                harness.pop_action::<TagAction>(),
+                Some((TagAction::Click, id))
+            );
+        }
+
+        #[test]
+        fn click_in_close_zone_emits_close_action() {
+            let mut harness = test_support::harness(tag(false, Length::px(24.0)));
+
+            // Click 4px inside the right edge, within the 24px close zone.
+            let widget = harness.root_widget();
+            let rect = widget.ctx().border_box();
+            let transform = widget.ctx().window_transform();
+            let pos = transform * Point::new(rect.x1 - 4.0, rect.center().y);
+            click_at(&mut harness, pos);
+
+            let (action, _) = harness
+                .pop_action::<TagAction>()
+                .expect("close-zone click should emit an action");
+            assert_eq!(action, TagAction::Close);
+        }
+
+        #[test]
+        fn space_key_emits_click_on_focused_tag() {
+            let mut harness = test_support::harness(tag(false, Length::ZERO));
+            let tag = harness.root_tag();
+            harness.focus_on(tag);
+
+            harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+            assert_eq!(
+                harness.pop_action::<TagAction>().map(|(action, _)| action),
+                Some(TagAction::Click)
+            );
+        }
+
+        #[test]
+        fn enter_key_emits_click_on_focused_tag() {
+            let mut harness = test_support::harness(tag(false, Length::ZERO));
+            let tag = harness.root_tag();
+            harness.focus_on(tag);
+
+            harness.process_text_event(TextEvent::key_up(Key::Named(NamedKey::Enter)));
+            assert_eq!(
+                harness.pop_action::<TagAction>().map(|(action, _)| action),
+                Some(TagAction::Click)
+            );
+        }
+
+        #[test]
+        fn disabled_tag_ignores_pointer_and_keyboard() {
+            let mut harness = test_support::harness(tag(true, Length::px(24.0)));
+            let tag = harness.root_tag();
+
+            harness.mouse_click_on(tag, Some(PointerButton::Primary));
+            assert!(harness.pop_action_erased().is_none());
+
+            let pos = point_in_widget(&harness, 0.0);
+            click_at(&mut harness, pos);
+            assert!(harness.pop_action_erased().is_none());
+
+            harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+            assert!(harness.pop_action_erased().is_none());
+        }
+    }
 }

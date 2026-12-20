@@ -9,3 +9,6 @@ license.workspace = true
 xilem.workspace = true
 eloui_icon.workspace = true
 eloui_theme.workspace = true
+
+[dev-dependencies]
+masonry = { version = "0.5.0", features = ["testing"] }

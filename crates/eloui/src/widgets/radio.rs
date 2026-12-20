@@ -507,3 +507,57 @@ impl Widget for Radio {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::widgets::test_support;
+    use xilem::masonry::core::{PointerButton, TextEvent, keyboard::Key};
+
+    fn radio(disabled: bool) -> Radio {
+        Radio::new(
+            test_support::label("Label"),
+            test_support::stateful_button_colors(),
+            test_support::stateful_button_colors(),
+        )
+        .disabled(disabled)
+    }
+
+    #[test]
+    fn click_selects_radio() {
+        let mut harness = test_support::harness(radio(false));
+        let tag = harness.root_tag();
+        let id = harness.root_id();
+
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert_eq!(
+            harness.pop_action::<RadioToggled>(),
+            Some((RadioToggled(true), id))
+        );
+    }
+
+    #[test]
+    fn space_key_selects_focused_radio() {
+        let mut harness = test_support::harness(radio(false));
+        let tag = harness.root_tag();
+        harness.focus_on(tag);
+
+        harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+        assert_eq!(
+            harness.pop_action::<RadioToggled>().map(|(action, _)| action),
+            Some(RadioToggled(true))
+        );
+    }
+
+    #[test]
+    fn disabled_radio_ignores_pointer_and_keyboard() {
+        let mut harness = test_support::harness(radio(true));
+        let tag = harness.root_tag();
+
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert!(harness.pop_action_erased().is_none());
+
+        harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+        assert!(harness.pop_action_erased().is_none());
+    }
+}

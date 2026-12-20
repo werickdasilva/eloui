@@ -14,6 +14,8 @@ mod slider;
 mod spinner;
 mod switch;
 mod tag;
+#[cfg(test)]
+mod test_support;
 mod text_input;
 mod tooltip;
 

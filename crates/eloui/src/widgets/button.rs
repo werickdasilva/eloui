@@ -587,4 +587,63 @@ mod tests {
         assert_eq!(button.icon_gap, Length::px(6.0));
         assert_eq!(button.children_ids().len(), 2);
     }
+
+    mod interaction {
+        use super::*;
+        use crate::widgets::test_support;
+        use xilem::masonry::core::{
+            PointerButton, TextEvent,
+            keyboard::{Key, NamedKey},
+        };
+
+        fn button(disabled: bool) -> Button {
+            Button::new(
+                test_support::label("Label"),
+                test_colors(),
+                Length::px(8.0),
+                Length::px(1.0),
+            )
+            .disabled(disabled)
+        }
+
+        #[test]
+        fn click_emits_button_press_with_pointer_button() {
+            let mut harness = test_support::harness(button(false));
+            let tag = harness.root_tag();
+
+            harness.mouse_click_on(tag, Some(PointerButton::Primary));
+            let (action, _) = harness
+                .pop_action::<ButtonPress>()
+                .expect("click should emit ButtonPress");
+            assert_eq!(action.button, Some(PointerButton::Primary));
+        }
+
+        #[test]
+        fn space_and_enter_keys_emit_button_press() {
+            let mut harness = test_support::harness(button(false));
+            let tag = harness.root_tag();
+            harness.focus_on(tag);
+
+            harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+            let (action, _) = harness
+                .pop_action::<ButtonPress>()
+                .expect("space should emit ButtonPress");
+            assert_eq!(action.button, None);
+
+            harness.process_text_event(TextEvent::key_up(Key::Named(NamedKey::Enter)));
+            assert!(harness.pop_action::<ButtonPress>().is_some());
+        }
+
+        #[test]
+        fn disabled_button_ignores_pointer_and_keyboard() {
+            let mut harness = test_support::harness(button(true));
+            let tag = harness.root_tag();
+
+            harness.mouse_click_on(tag, Some(PointerButton::Primary));
+            assert!(harness.pop_action_erased().is_none());
+
+            harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+            assert!(harness.pop_action_erased().is_none());
+        }
+    }
 }

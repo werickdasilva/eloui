@@ -527,3 +527,66 @@ impl Widget for Checkbox {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::widgets::test_support;
+    use xilem::masonry::core::{PointerButton, TextEvent, keyboard::Key};
+
+    fn checkbox(disabled: bool) -> Checkbox {
+        Checkbox::new(
+            test_support::label("Label"),
+            test_support::stateful_button_colors(),
+            test_support::stateful_button_colors(),
+        )
+        .disabled(disabled)
+    }
+
+    #[test]
+    fn click_toggles_checkbox() {
+        let mut harness = test_support::harness(checkbox(false));
+        let tag = harness.root_tag();
+        let id = harness.root_id();
+
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert_eq!(
+            harness.pop_action::<CheckboxToggled>(),
+            Some((CheckboxToggled(true), id))
+        );
+
+        // The widget is controlled: the parent updates `checked`, and the next
+        // click reports the inverted state.
+        harness.edit_root_widget(|mut widget| Checkbox::set_checked(&mut widget, true));
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert_eq!(
+            harness.pop_action::<CheckboxToggled>(),
+            Some((CheckboxToggled(false), id))
+        );
+    }
+
+    #[test]
+    fn space_key_toggles_focused_checkbox() {
+        let mut harness = test_support::harness(checkbox(false));
+        let tag = harness.root_tag();
+        harness.focus_on(tag);
+
+        harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+        assert_eq!(
+            harness.pop_action::<CheckboxToggled>().map(|(action, _)| action),
+            Some(CheckboxToggled(true))
+        );
+    }
+
+    #[test]
+    fn disabled_checkbox_ignores_pointer_and_keyboard() {
+        let mut harness = test_support::harness(checkbox(true));
+        let tag = harness.root_tag();
+
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert!(harness.pop_action_erased().is_none());
+
+        harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+        assert!(harness.pop_action_erased().is_none());
+    }
+}

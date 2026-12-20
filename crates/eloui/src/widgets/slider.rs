@@ -908,4 +908,110 @@ mod tests {
         assert_eq!(format_value(0.30000000000000004), "0.3");
         assert_eq!(format_value(-2.5), "-2.5");
     }
+
+    mod interaction {
+        use super::*;
+        use crate::widgets::test_support;
+        use xilem::masonry::{
+            core::{
+                PointerButton, TextEvent,
+                keyboard::{Key, NamedKey},
+            },
+            kurbo::Point,
+        };
+
+        fn slider(disabled: bool) -> Slider {
+            Slider::new(
+                test_support::label("Value"),
+                0.0,
+                100.0,
+                50.0,
+                test_support::slider_colors(),
+            )
+            .has_label(false)
+            .step(10.0)
+            .disabled(disabled)
+        }
+
+        /// A point inside the widget's border box, in window coordinates.
+        fn point_in_widget(
+            harness: &xilem::masonry::testing::TestHarness<Slider>,
+            x_offset: f64,
+        ) -> Point {
+            let widget = harness.root_widget();
+            let rect = widget.ctx().border_box();
+            let transform = widget.ctx().window_transform();
+            transform * Point::new(rect.x0 + x_offset, rect.center().y)
+        }
+
+        #[test]
+        fn press_on_track_jumps_to_position() {
+            let mut harness = test_support::harness(slider(false));
+
+            // Press near the left edge: the value snaps to the minimum.
+            let pos = point_in_widget(&harness, 4.0);
+            harness.mouse_move(pos);
+            harness.mouse_button_press(Some(PointerButton::Primary));
+            harness.mouse_button_release(Some(PointerButton::Primary));
+
+            let (action, _) = harness
+                .pop_action::<SliderMoved>()
+                .expect("press should emit SliderMoved");
+            assert_eq!(action.0, 0.0);
+        }
+
+        #[test]
+        fn drag_moves_value_continuously() {
+            let mut harness = test_support::harness(slider(false));
+
+            let start = point_in_widget(&harness, 4.0);
+            harness.mouse_move(start);
+            harness.mouse_button_press(Some(PointerButton::Primary));
+            assert!(harness.pop_action::<SliderMoved>().is_some());
+
+            // Dragging to the right edge while pressed emits updated values.
+            let widget = harness.root_widget();
+            let rect = widget.ctx().border_box();
+            let transform = widget.ctx().window_transform();
+            let end = transform * Point::new(rect.x1 - 4.0, rect.center().y);
+            harness.mouse_move(end);
+            harness.mouse_button_release(Some(PointerButton::Primary));
+
+            let (action, _) = harness
+                .pop_action::<SliderMoved>()
+                .expect("drag should emit SliderMoved");
+            assert!(action.0 > 80.0, "expected value near max, got {}", action.0);
+        }
+
+        #[test]
+        fn arrow_keys_step_focused_slider() {
+            let mut harness = test_support::harness(slider(false));
+            let tag = harness.root_tag();
+            harness.focus_on(tag);
+
+            harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::ArrowRight)));
+            assert_eq!(
+                harness.pop_action::<SliderMoved>().map(|(action, _)| action),
+                Some(SliderMoved(60.0))
+            );
+
+            harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::End)));
+            assert_eq!(
+                harness.pop_action::<SliderMoved>().map(|(action, _)| action),
+                Some(SliderMoved(100.0))
+            );
+        }
+
+        #[test]
+        fn disabled_slider_ignores_pointer_and_keyboard() {
+            let mut harness = test_support::harness(slider(true));
+            let tag = harness.root_tag();
+
+            harness.mouse_click_on(tag, Some(PointerButton::Primary));
+            assert!(harness.pop_action_erased().is_none());
+
+            harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::ArrowRight)));
+            assert!(harness.pop_action_erased().is_none());
+        }
+    }
 }

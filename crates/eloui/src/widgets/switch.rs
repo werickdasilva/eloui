@@ -528,3 +528,64 @@ impl Widget for Switch {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::widgets::test_support;
+    use xilem::masonry::core::{PointerButton, TextEvent, keyboard::Key};
+
+    fn switch(disabled: bool) -> Switch {
+        Switch::new(
+            test_support::label("Label"),
+            test_support::stateful_button_colors(),
+            test_support::stateful_button_colors(),
+        )
+        .disabled(disabled)
+    }
+
+    #[test]
+    fn click_toggles_switch() {
+        let mut harness = test_support::harness(switch(false));
+        let tag = harness.root_tag();
+        let id = harness.root_id();
+
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert_eq!(
+            harness.pop_action::<SwitchToggled>(),
+            Some((SwitchToggled(true), id))
+        );
+
+        harness.edit_root_widget(|mut widget| Switch::set_checked(&mut widget, true));
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert_eq!(
+            harness.pop_action::<SwitchToggled>(),
+            Some((SwitchToggled(false), id))
+        );
+    }
+
+    #[test]
+    fn space_key_toggles_focused_switch() {
+        let mut harness = test_support::harness(switch(false));
+        let tag = harness.root_tag();
+        harness.focus_on(tag);
+
+        harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+        assert_eq!(
+            harness.pop_action::<SwitchToggled>().map(|(action, _)| action),
+            Some(SwitchToggled(true))
+        );
+    }
+
+    #[test]
+    fn disabled_switch_ignores_pointer_and_keyboard() {
+        let mut harness = test_support::harness(switch(true));
+        let tag = harness.root_tag();
+
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert!(harness.pop_action_erased().is_none());
+
+        harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
+        assert!(harness.pop_action_erased().is_none());
+    }
+}
