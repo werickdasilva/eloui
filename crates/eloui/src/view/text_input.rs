@@ -160,6 +160,7 @@ pub fn text_input<State: 'static, Action: 'static>(
         error: false,
         helper_text: None,
         error_text: None,
+        max_length: None,
         prefix_icon: None,
         suffix_icon: None,
         clearable: false,
@@ -181,6 +182,7 @@ pub struct TextInputView<State: 'static, Action: 'static> {
     error: bool,
     helper_text: Option<ArcStr>,
     error_text: Option<ArcStr>,
+    max_length: Option<usize>,
     prefix_icon: Option<Arc<AnyWidgetView<State, Action>>>,
     suffix_icon: Option<Arc<AnyWidgetView<State, Action>>>,
     clearable: bool,
@@ -259,6 +261,16 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
     /// remains visible in the error state.
     pub fn error_text(mut self, text: impl Into<ArcStr>) -> Self {
         self.error_text = Some(text.into());
+        self
+    }
+
+    /// Sets the maximum number of characters the field accepts.
+    ///
+    /// The limit is counted in characters, not bytes, and only applies to
+    /// text entered through editing; a `value` that is already longer is
+    /// displayed in full until the next edit clamps it.
+    pub fn max_length(mut self, max_length: usize) -> Self {
+        self.max_length = Some(max_length);
         self
     }
 
@@ -358,6 +370,14 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
                 .with_style(StyleProperty::LetterSpacing(style.letter_spacing)),
         )
         .with_props(props)
+    }
+
+    /// Returns the text truncated to [`max_length`](Self::max_length) when it
+    /// exceeds the limit, or `None` when no truncation is needed.
+    fn clamp_text<'a>(&self, text: &'a str) -> Option<&'a str> {
+        let max = self.max_length?;
+        let (end, _) = text.char_indices().nth(max)?;
+        Some(&text[..end])
     }
 
     fn effective_clear_zone(&self, theme: &TextInputTheme) -> Length {
@@ -890,10 +910,30 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
             None => {
                 if let Some(action) = message.take_message::<TextAction>() {
                     match *action {
-                        TextAction::Changed(text) => match &self.on_change {
-                            Some(on_change) => MessageResult::Action(on_change(app_state, text)),
-                            None => MessageResult::Nop,
-                        },
+                        TextAction::Changed(text) => {
+                            // The inner text area has no length limit, so
+                            // edits are clamped here: the widget is reset to
+                            // the truncated text and the callback receives it.
+                            if let Some(truncated) = self.clamp_text(&text) {
+                                ThemedTextInput::reset_text(&mut element, truncated);
+                                match &self.on_change {
+                                    Some(on_change) => {
+                                        MessageResult::Action(on_change(
+                                            app_state,
+                                            truncated.to_string(),
+                                        ))
+                                    }
+                                    None => MessageResult::Nop,
+                                }
+                            } else {
+                                match &self.on_change {
+                                    Some(on_change) => {
+                                        MessageResult::Action(on_change(app_state, text))
+                                    }
+                                    None => MessageResult::Nop,
+                                }
+                            }
+                        }
                         TextAction::Entered(text) => match &self.on_enter {
                             Some(on_enter) => MessageResult::Action(on_enter(app_state, text)),
                             None => MessageResult::Nop,
@@ -1045,6 +1085,26 @@ mod tests {
         // The error text alone does not show outside the error state.
         let view: TextInputView<(), ()> = text_input("query").error_text("invalid");
         assert!(view.effective_helper(&theme).is_none());
+    }
+
+    #[test]
+    fn max_length_builder_preserves_value() {
+        let view: TextInputView<(), ()> = text_input("query").max_length(8);
+        assert_eq!(view.max_length, Some(8));
+    }
+
+    #[test]
+    fn clamp_text_truncates_at_char_boundary() {
+        let view: TextInputView<(), ()> = text_input("query").max_length(3);
+        assert_eq!(view.clamp_text("abcdef"), Some("abc"));
+        assert_eq!(view.clamp_text("abc"), None);
+        assert_eq!(view.clamp_text("ab"), None);
+        // Multi-byte characters count as single chars and are never split.
+        assert_eq!(view.clamp_text("héllo!"), Some("hél"));
+        assert_eq!(view.clamp_text(""), None);
+
+        let unlimited: TextInputView<(), ()> = text_input("query");
+        assert_eq!(unlimited.clamp_text("anything goes"), None);
     }
 
     #[test]
