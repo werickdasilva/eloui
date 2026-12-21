@@ -5,18 +5,22 @@ use xilem::masonry::{
     core::{
         AccessCtx, AccessEvent, ArcStr, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
         NewWidget, NoAction, PaintCtx, PointerButton, PointerButtonEvent, PointerEvent,
-        PropertiesMut, PropertiesRef, QueryCtx, RegisterCtx, Subwindow, SubwindowType, TextEvent,
+        PropertiesMut, PropertiesRef, QueryCtx, RegisterCtx, SubwindowType, TextEvent,
         Update, UpdateCtx, Widget, WidgetId, WidgetMut, WidgetPod,
         keyboard::{Key, KeyState, NamedKey},
     },
     imaging::Painter,
-    kurbo::{Axis, BezPath, Cap, Join, Point, Rect, Size, Stroke, Vec2},
+    kurbo::{Axis, BezPath, Cap, Join, Point, Rect, Size, Stroke},
     layout::{LayoutSize, LenDef, LenReq, Length, SizeDef},
     parley::{LineHeight, StyleProperty},
     properties::{ContentColor, Padding},
     widgets::Label as MasonryLabel,
 };
 
+use super::{
+    Overlay, OverlayAlign, OverlayPlacement,
+    overlay::{HIDDEN_OVERLAY_POSITION, SharedAnchorGeometry, SharedOpenState},
+};
 use crate::{
     theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant},
     widgets::{TextInputColors, TextInputStateColors, paint_focus_ring},
@@ -289,7 +293,13 @@ impl Widget for SelectorItem {
     }
 }
 
-/// The dropdown menu of a [`Selector`], shown in an attached subwindow.
+/// The dropdown menu of a [`Selector`], hosted inside an [`Overlay`]
+/// subwindow.
+///
+/// The menu is a regular widget: positioning, window-bounds flipping and
+/// outside-press/Escape/focus-loss dismissal are handled by the enclosing
+/// [`Overlay`]. Picking an item reports a [`SelectorChanged`] action on the
+/// owning selector and closes the menu.
 struct SelectorMenu {
     creator: WidgetId,
     children: Vec<WidgetPod<SelectorItem>>,
@@ -332,7 +342,6 @@ impl Widget for SelectorMenu {
             return;
         }
 
-        let self_id = ctx.subwindow_id().unwrap();
         let clicked_id = ctx.target();
         let Some(index) = self
             .children
@@ -344,38 +353,14 @@ impl Widget for SelectorMenu {
 
         ctx.mutate_later(self.creator, move |mut selector| {
             let mut selector = selector.downcast::<Selector>();
-            if selector
-                .ctx
-                .get_attached_subwindow::<SelectorMenu>()
-                .is_none()
-            {
+            if !selector.widget.open_state.get() {
                 return;
             }
             selector
                 .ctx
                 .submit_action::<SelectorChanged>(SelectorChanged { index });
-            selector.ctx.remove_subwindow(self_id);
+            Selector::close_menu_mut(&mut selector);
         });
-    }
-
-    fn on_text_event(
-        &mut self,
-        ctx: &mut EventCtx<'_>,
-        _props: &mut PropertiesMut<'_>,
-        event: &TextEvent,
-    ) {
-        match event {
-            TextEvent::WindowFocusChange(false) => {
-                ctx.remove_subwindow(ctx.subwindow_id().unwrap());
-            }
-            TextEvent::Keyboard(key_event)
-                if key_event.state == KeyState::Up
-                    && matches!(key_event.key, Key::Named(NamedKey::Escape)) =>
-            {
-                ctx.remove_subwindow(ctx.subwindow_id().unwrap());
-            }
-            _ => {}
-        }
     }
 
     fn on_access_event(
@@ -488,30 +473,6 @@ impl Widget for SelectorMenu {
     fn children_ids(&self) -> ChildrenIds {
         self.children.iter().map(|child| child.id()).collect()
     }
-
-    fn as_subwindow(&mut self) -> Option<&mut dyn Subwindow> {
-        Some(self)
-    }
-}
-
-impl Subwindow for SelectorMenu {
-    fn capture_pointer_event(
-        &mut self,
-        ctx: &mut EventCtx<'_>,
-        _props: &mut PropertiesMut<'_>,
-        event: &PointerEvent,
-    ) {
-        let remove = match event {
-            PointerEvent::Down(PointerButtonEvent { state, .. }) => !ctx
-                .border_box()
-                .contains(ctx.local_position(state.position)),
-            PointerEvent::Cancel(..) => true,
-            _ => false,
-        };
-        if remove {
-            ctx.remove_subwindow(ctx.subwindow_id().unwrap());
-        }
-    }
 }
 
 /// A dropdown selector (single-select combo box) with themed colors and a
@@ -520,8 +481,9 @@ impl Subwindow for SelectorMenu {
 /// The widget paints its field chrome (background, border, focus ring and a
 /// chevron) and keeps a [`Label`](MasonryLabel) child showing the selected
 /// option or placeholder. Clicking it, or pressing Space/Enter/arrow keys,
-/// opens a menu in an attached subwindow; picking an option emits a
-/// [`SelectorChanged`] action.
+/// opens a menu in an [`Overlay`] subwindow anchored to the field; the menu
+/// flips above the field and clamps to the window bounds when there is no
+/// room below. Picking an option emits a [`SelectorChanged`] action.
 ///
 /// The widget is controlled: `selected` is supplied by the parent and does
 /// not change until the parent updates it through [`Selector::set_options`].
@@ -546,6 +508,9 @@ pub struct Selector {
     focus_ring: FocusRing,
     disabled: bool,
     menu_style: SelectorMenuStyle,
+    anchor_size: Size,
+    open_state: SharedOpenState,
+    shared_anchor: SharedAnchorGeometry,
 }
 
 impl Selector {
@@ -580,6 +545,9 @@ impl Selector {
             focus_ring: FocusRing::default(),
             disabled: false,
             menu_style: SelectorMenuStyle::default(),
+            anchor_size: Size::ZERO,
+            open_state: SharedOpenState::new(),
+            shared_anchor: SharedAnchorGeometry::new(Size::ZERO),
         }
     }
 
@@ -655,9 +623,12 @@ impl Selector {
         if this.widget.options == options && this.widget.selected == selected {
             return;
         }
-        if let Some(menu) = this.ctx.get_attached_subwindow::<SelectorMenu>() {
-            this.ctx.remove_subwindow(menu);
+        // The parked menu still holds items built from the old options, so
+        // the subwindow is dropped and rebuilt on the next open.
+        if let Some(overlay) = this.ctx.get_attached_subwindow::<Overlay>() {
+            this.ctx.remove_subwindow(overlay);
         }
+        this.widget.open_state.set(false);
         this.widget.options = options;
         this.widget.selected = selected;
         Self::sync_label_mut(this);
@@ -677,8 +648,8 @@ impl Selector {
     pub fn set_disabled(this: &mut WidgetMut<'_, Self>, disabled: bool) {
         if this.widget.disabled != disabled {
             this.widget.disabled = disabled;
-            if disabled && let Some(menu) = this.ctx.get_attached_subwindow::<SelectorMenu>() {
-                this.ctx.remove_subwindow(menu);
+            if disabled {
+                Self::close_menu_mut(this);
             }
             this.ctx.set_disabled(disabled);
             Self::sync_label_mut(this);
@@ -762,6 +733,14 @@ impl Selector {
     pub fn set_menu_style(this: &mut WidgetMut<'_, Self>, style: SelectorMenuStyle) {
         if this.widget.menu_style != style {
             this.widget.menu_style = style;
+            // A parked (closed) menu still carries the previous style, so it
+            // is dropped and rebuilt on the next open. An open menu keeps its
+            // style until it is closed.
+            if !this.widget.open_state.get()
+                && let Some(overlay) = this.ctx.get_attached_subwindow::<Overlay>()
+            {
+                this.ctx.remove_subwindow(overlay);
+            }
         }
     }
 
@@ -773,6 +752,11 @@ impl Selector {
     /// Returns the index of the currently selected option, if any.
     pub fn selected(&self) -> Option<usize> {
         self.selected
+    }
+
+    /// Returns whether the dropdown menu is currently open.
+    pub fn is_open(this: &WidgetMut<'_, Self>) -> bool {
+        this.widget.open_state.get() && this.ctx.get_attached_subwindow::<Overlay>().is_some()
     }
 
     // --- MARK: HELPERS
@@ -825,19 +809,59 @@ impl Selector {
     }
 
     fn toggle_menu(&mut self, ctx: &mut EventCtx<'_>) {
-        if let Some(menu) = ctx.get_attached_subwindow::<SelectorMenu>() {
-            ctx.remove_subwindow(menu);
+        if self.open_state.get() && ctx.get_attached_subwindow::<Overlay>().is_some() {
+            self.close_menu(ctx);
             return;
         }
         if self.options.is_empty() {
             return;
         }
 
-        let border_box = ctx.border_box();
+        // The subwindow is positioned at the field's window-space origin and
+        // the Overlay places the menu below it, flipping and clamping inside
+        // the window when needed.
+        let position = ctx.to_window(ctx.border_box().origin());
+        self.shared_anchor.set_origin(position);
+        if let Some(overlay) = ctx.get_attached_subwindow::<Overlay>() {
+            ctx.reposition_subwindow(overlay, position);
+        } else {
+            let overlay = self.build_overlay(ctx.widget_id(), position);
+            ctx.create_attached_subwindow(SubwindowType::Other, overlay, position);
+        }
+        self.open_state.set(true);
+    }
+
+    fn close_menu(&mut self, ctx: &mut EventCtx<'_>) {
+        if !self.open_state.get() {
+            return;
+        }
+        self.open_state.set(false);
+        if let Some(overlay) = ctx.get_attached_subwindow::<Overlay>() {
+            ctx.reposition_subwindow(overlay, HIDDEN_OVERLAY_POSITION);
+        }
+    }
+
+    /// Closes the menu from a [`WidgetMut`], e.g. when an item is picked or
+    /// the selector is disabled.
+    fn close_menu_mut(this: &mut WidgetMut<'_, Self>) {
+        this.widget.open_state.set(false);
+        if let Some(overlay) = this.ctx.get_attached_subwindow::<Overlay>() {
+            this.ctx.reposition_subwindow(overlay, HIDDEN_OVERLAY_POSITION);
+        }
+    }
+
+    /// Builds the [`Overlay`] subwindow hosting the dropdown menu.
+    ///
+    /// The menu is placed below the field, aligned to its start edge, with
+    /// window-aware flipping so it opens above the field when there is no
+    /// room below and never leaves the window bounds. The subwindow stays
+    /// attached while closed (parked offscreen) so the menu keeps its state
+    /// between opens.
+    fn build_overlay(&self, creator: WidgetId, anchor_window_origin: Point) -> NewWidget<Overlay> {
         let mut menu = SelectorMenu::new(
-            ctx.widget_id(),
+            creator,
             self.menu_style.clone(),
-            Length::px(border_box.size().width),
+            Length::px(self.anchor_size.width),
         );
         for (index, option) in self.options.iter().enumerate() {
             menu = menu.with_item(SelectorItem::new(
@@ -846,11 +870,19 @@ impl Selector {
                 &self.menu_style,
             ));
         }
-        ctx.create_attached_subwindow(
-            SubwindowType::Other,
-            NewWidget::new(menu),
-            ctx.to_window(border_box.origin()) + Vec2::new(0.0, border_box.size().height),
-        );
+        Overlay::new(NewWidget::new(menu).erased(), self.anchor_size)
+            .placement(
+                OverlayPlacement::bottom()
+                    .with_align(OverlayAlign::Start)
+                    .with_flip(true),
+            )
+            .gap(Length::ZERO)
+            .anchor_window_origin(anchor_window_origin)
+            .shared_anchor(self.shared_anchor.clone())
+            .dismiss_on_outside_click(true)
+            .dismiss_on_escape(true)
+            .persistent_open(self.open_state.clone())
+            .prepare()
     }
 }
 
@@ -900,9 +932,7 @@ impl Widget for Selector {
         };
         if key_event.state == KeyState::Up && matches!(key_event.key, Key::Named(NamedKey::Escape))
         {
-            if let Some(menu) = ctx.get_attached_subwindow::<SelectorMenu>() {
-                ctx.remove_subwindow(menu);
-            }
+            self.close_menu(ctx);
             return;
         }
         if key_event.state == KeyState::Up
@@ -990,6 +1020,15 @@ impl Widget for Selector {
     }
 
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
+        // The overlay anchors to the field's border box, which is the content
+        // box plus the border-box insets.
+        let insets = ctx.border_box_insets();
+        self.anchor_size = Size::new(
+            size.width + insets.x0 + insets.x1,
+            size.height + insets.y0 + insets.y1,
+        );
+        self.shared_anchor.set_size(self.anchor_size);
+
         let pad_l = self.padding.left.get();
         let pad_r = self.padding.right.get();
         let pad_t = self.padding.top.get();
@@ -1130,5 +1169,105 @@ impl Widget for Selector {
 
     fn accepts_text_input(&self) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::widgets::test_support;
+    use xilem::Color;
+
+    fn test_colors() -> TextInputStateColors {
+        let state = TextInputColors::new(Color::TRANSPARENT, Color::TRANSPARENT);
+        TextInputStateColors::new(state, state, state, state, state)
+    }
+
+    fn test_selector() -> Selector {
+        Selector::new(
+            NewWidget::new(MasonryLabel::new("Select")),
+            vec!["One".into(), "Two".into(), "Three".into()],
+            None,
+            test_colors(),
+        )
+    }
+
+    #[test]
+    fn menu_opens_as_overlay_and_toggles() {
+        let mut harness = test_support::harness(test_selector());
+
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|widget| {
+            assert!(Selector::is_open(&widget));
+            assert!(widget.ctx.get_attached_subwindow::<Overlay>().is_some());
+        });
+
+        // Clicking the field again closes the menu; the subwindow stays
+        // attached, parked offscreen.
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|widget| {
+            assert!(!Selector::is_open(&widget));
+            assert!(widget.ctx.get_attached_subwindow::<Overlay>().is_some());
+        });
+
+        // Reopening reuses the parked subwindow.
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|widget| assert!(Selector::is_open(&widget)));
+    }
+
+    #[test]
+    fn escape_closes_open_menu() {
+        let mut harness = test_support::harness(test_selector());
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|widget| assert!(Selector::is_open(&widget)));
+
+        harness.process_text_event(TextEvent::key_up(Key::Named(NamedKey::Escape)));
+        harness.edit_root_widget(|widget| assert!(!Selector::is_open(&widget)));
+    }
+
+    #[test]
+    fn set_options_drops_menu_for_rebuild() {
+        let mut harness = test_support::harness(test_selector());
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|mut widget| {
+            assert!(Selector::is_open(&widget));
+            Selector::set_options(
+                &mut widget,
+                vec!["Alpha".into(), "Beta".into()],
+                Some(1),
+            );
+            assert!(!Selector::is_open(&widget));
+            assert!(widget.ctx.get_attached_subwindow::<Overlay>().is_none());
+        });
+
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|widget| assert!(Selector::is_open(&widget)));
+    }
+
+    #[test]
+    fn disabling_closes_open_menu() {
+        let mut harness = test_support::harness(test_selector());
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|mut widget| {
+            assert!(Selector::is_open(&widget));
+            Selector::set_disabled(&mut widget, true);
+            assert!(!Selector::is_open(&widget));
+        });
+    }
+
+    #[test]
+    fn empty_options_never_open() {
+        let selector = Selector::new(
+            NewWidget::new(MasonryLabel::new("Select")),
+            Vec::new(),
+            None,
+            test_colors(),
+        );
+        let mut harness = test_support::harness(selector);
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|widget| {
+            assert!(!Selector::is_open(&widget));
+            assert!(widget.ctx.get_attached_subwindow::<Overlay>().is_none());
+        });
     }
 }
