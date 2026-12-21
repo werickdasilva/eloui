@@ -18,7 +18,7 @@ use xilem::masonry::{
 };
 
 use super::{
-    Overlay, OverlayAlign, OverlayPlacement,
+    Overlay, OverlayAlign, OverlayPlacement, ScrollArea,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedAnchorGeometry, SharedOpenState},
 };
 use crate::{
@@ -90,6 +90,9 @@ pub struct SelectorMenuStyle {
     pub item_text_style: TextStyle,
     /// The background colors of menu items.
     pub item_colors: SelectorItemColors,
+    /// The maximum height of the menu. Taller menus scroll inside a
+    /// [`ScrollArea`]; `None` leaves the height unbounded.
+    pub max_height: Option<Length>,
 }
 
 impl Default for SelectorMenuStyle {
@@ -110,6 +113,7 @@ impl Default for SelectorMenuStyle {
                 scheme.surface_container_high,
                 scheme.primary_container,
             ),
+            max_height: Some(Length::px(320.0)),
         }
     }
 }
@@ -870,7 +874,20 @@ impl Selector {
                 &self.menu_style,
             ));
         }
-        Overlay::new(NewWidget::new(menu).erased(), self.anchor_size)
+        let menu = NewWidget::new(menu).erased();
+        // Long option lists scroll inside the menu instead of overflowing
+        // the window. The scrollbar gutter keeps it from overlapping item
+        // text.
+        let child = match self.menu_style.max_height {
+            Some(max_height) => ScrollArea::new(menu)
+                .constrain_horizontal(true)
+                .reserve_scrollbar_gutter(true)
+                .max_height(max_height)
+                .prepare()
+                .erased(),
+            None => menu,
+        };
+        Overlay::new(child, self.anchor_size)
             .placement(
                 OverlayPlacement::bottom()
                     .with_align(OverlayAlign::Start)
@@ -1253,6 +1270,14 @@ mod tests {
             Selector::set_disabled(&mut widget, true);
             assert!(!Selector::is_open(&widget));
         });
+    }
+
+    #[test]
+    fn menu_style_caps_height_by_default() {
+        assert_eq!(
+            SelectorMenuStyle::default().max_height,
+            Some(Length::px(320.0))
+        );
     }
 
     #[test]
