@@ -126,10 +126,14 @@ type CheckboxCallback<State, Action> = Arc<dyn Fn(&mut State, bool) -> Action + 
 /// Set the label with [`CheckboxView::label`] and handle toggles with
 /// [`CheckboxView::on_change`]. Without a callback the checkbox is still
 /// rendered and focusable, but emits no action when activated.
+///
+/// Use [`CheckboxView::indeterminate`] for the mixed state shown by
+/// "select all" style parents when only some children are checked.
 pub fn checkbox<State: 'static, Action: 'static>(checked: bool) -> CheckboxView<State, Action> {
     CheckboxView {
         label: ArcStr::default(),
         checked,
+        indeterminate: false,
         on_change: None,
         disabled: false,
         theme: None,
@@ -142,6 +146,7 @@ pub fn checkbox<State: 'static, Action: 'static>(checked: bool) -> CheckboxView<
 pub struct CheckboxView<State: 'static, Action: 'static> {
     label: ArcStr,
     checked: bool,
+    indeterminate: bool,
     on_change: Option<CheckboxCallback<State, Action>>,
     disabled: bool,
     theme: Option<CheckboxTheme>,
@@ -161,6 +166,18 @@ impl<State: 'static, Action: 'static> CheckboxView<State, Action> {
         on_change: impl Fn(&mut State, bool) -> Action + Send + Sync + 'static,
     ) -> Self {
         self.on_change = Some(Arc::new(on_change));
+        self
+    }
+
+    /// Sets whether the checkbox is indeterminate.
+    ///
+    /// The box paints a horizontal dash instead of the checkmark and is
+    /// exposed to accessibility services as mixed. The `checked` value is
+    /// retained underneath: activating the checkbox reports `true` as the
+    /// target state, so a "select all" parent can resolve the mixed state
+    /// by checking every child.
+    pub fn indeterminate(mut self, indeterminate: bool) -> Self {
+        self.indeterminate = indeterminate;
         self
     }
 
@@ -229,6 +246,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for CheckboxV
             theme.checked,
         )
         .checked(self.checked)
+        .indeterminate(self.indeterminate)
         .label_colors(theme.label_style.color, theme.label_disabled_color)
         .size(theme.size)
         .border_width(theme.border_width)
@@ -283,8 +301,8 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for CheckboxV
         if focus_ring != view_state.focus_ring {
             Checkbox::set_focus_ring(&mut element, focus_ring);
         }
-        if self.checked != prev.checked {
-            Checkbox::set_checked(&mut element, self.checked);
+        if self.checked != prev.checked || self.indeterminate != prev.indeterminate {
+            Checkbox::set_state(&mut element, self.checked, self.indeterminate);
         }
         if self.disabled != prev.disabled {
             Checkbox::set_disabled(&mut element, self.disabled);
@@ -414,6 +432,16 @@ mod tests {
             theme.checked.disabled.background,
             theme.checked.normal.background
         );
+    }
+
+    #[test]
+    fn indeterminate_builder_preserves_value() {
+        let view: CheckboxView<(), ()> = checkbox(true).indeterminate(true);
+        assert!(view.checked);
+        assert!(view.indeterminate);
+
+        let view: CheckboxView<(), ()> = checkbox(false);
+        assert!(!view.indeterminate);
     }
 
     #[test]

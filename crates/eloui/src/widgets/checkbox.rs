@@ -22,9 +22,10 @@ use crate::{
 
 /// The action emitted by [`Checkbox`] when it is activated.
 ///
-/// The field is the target checked state. Like Masonry's `Checkbox`, this
-/// widget does not toggle itself: the parent is expected to update `checked`
-/// in response.
+/// The field is the target checked state. Clicking an indeterminate
+/// checkbox reports `true`, matching the platform convention of resolving
+/// "mixed" to checked. Like Masonry's `Checkbox`, this widget does not
+/// toggle itself: the parent is expected to update `checked` in response.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct CheckboxToggled(pub bool);
 
@@ -33,9 +34,13 @@ pub struct CheckboxToggled(pub bool);
 ///
 /// The widget paints its own box and checkmark from the checked state and
 /// the current interaction state. It keeps a single child for the label.
+///
+/// The checked state is tri-state: `Some(true)` draws a check, `Some(false)`
+/// an empty box and `None` a horizontal dash (indeterminate), useful for
+/// "select all" style parents.
 pub struct Checkbox {
     label: WidgetPod<dyn Widget>,
-    checked: bool,
+    checked: Option<bool>,
     unchecked_colors: StatefulButtonColors,
     checked_colors: StatefulButtonColors,
     label_color: xilem::Color,
@@ -63,7 +68,7 @@ impl Checkbox {
     ) -> Self {
         Self {
             label: label.to_pod(),
-            checked: false,
+            checked: Some(false),
             unchecked_colors: unchecked,
             checked_colors: checked,
             label_color: xilem::Color::BLACK,
@@ -80,8 +85,26 @@ impl Checkbox {
     }
 
     /// Sets the checked state.
+    ///
+    /// This clears the indeterminate state: the box becomes checked or
+    /// unchecked. Use [`Self::indeterminate`] for the mixed state.
     pub fn checked(mut self, checked: bool) -> Self {
-        self.checked = checked;
+        self.checked = Some(checked);
+        self
+    }
+
+    /// Sets whether the checkbox is indeterminate.
+    ///
+    /// An indeterminate checkbox paints a horizontal dash instead of the
+    /// checkmark and reports [`Toggled::Mixed`] to accessibility services.
+    /// Passing `false` restores the current checked state, defaulting to
+    /// unchecked when none was set.
+    pub fn indeterminate(mut self, indeterminate: bool) -> Self {
+        self.checked = if indeterminate {
+            None
+        } else {
+            Some(self.checked.unwrap_or(false))
+        };
         self
     }
 
@@ -140,10 +163,19 @@ impl Checkbox {
         self
     }
 
-    /// Sets the checked state at runtime.
+    /// Sets the checked state at runtime, clearing indeterminate.
     pub fn set_checked(this: &mut WidgetMut<'_, Self>, checked: bool) {
-        if this.widget.checked != checked {
-            this.widget.checked = checked;
+        Self::set_state(this, checked, false);
+    }
+
+    /// Sets both the checked and indeterminate states at runtime.
+    ///
+    /// When `indeterminate` is true the checked value is retained but not
+    /// painted; the box shows the dash and reports [`Toggled::Mixed`].
+    pub fn set_state(this: &mut WidgetMut<'_, Self>, checked: bool, indeterminate: bool) {
+        let state = if indeterminate { None } else { Some(checked) };
+        if this.widget.checked != state {
+            this.widget.checked = state;
             this.ctx.request_render();
         }
     }
@@ -238,7 +270,7 @@ impl Checkbox {
         is_active: bool,
         is_hovered: bool,
     ) -> ButtonStateColors {
-        let colors = if self.checked {
+        let colors = if self.checked.is_some() {
             self.checked_colors
         } else {
             self.unchecked_colors
@@ -295,7 +327,7 @@ impl Widget for Checkbox {
                 button: None | Some(PointerButton::Primary),
                 ..
             }) if ctx.is_active() && ctx.is_hovered() => {
-                ctx.submit_action::<Self::Action>(CheckboxToggled(!self.checked));
+                ctx.submit_action::<Self::Action>(CheckboxToggled(self.checked != Some(true)));
             }
             _ => {}
         }
@@ -315,7 +347,7 @@ impl Widget for Checkbox {
             && event.state == KeyState::Up
             && matches!(&event.key, Key::Character(c) if c == " ")
         {
-            ctx.submit_action::<Self::Action>(CheckboxToggled(!self.checked));
+            ctx.submit_action::<Self::Action>(CheckboxToggled(self.checked != Some(true)));
         }
     }
 
@@ -330,7 +362,7 @@ impl Widget for Checkbox {
         }
 
         if event.action == AccessAction::Click {
-            ctx.submit_action::<Self::Action>(CheckboxToggled(!self.checked));
+            ctx.submit_action::<Self::Action>(CheckboxToggled(self.checked != Some(true)));
         }
     }
 
@@ -452,7 +484,7 @@ impl Widget for Checkbox {
                 .draw();
         }
 
-        if self.checked && colors.foreground.components[3] > 0.0 {
+        if self.checked.is_some() && colors.foreground.components[3] > 0.0 {
             let mut path = BezPath::new();
             path.move_to((box_rect.x0 + 0.22 * size, box_rect.y0 + 0.52 * size));
             path.line_to((box_rect.x0 + 0.44 * size, box_rect.y0 + 0.72 * size));
@@ -460,6 +492,18 @@ impl Widget for Checkbox {
             let stroke = Stroke {
                 width: self.check_width.get(),
                 join: Join::Round,
+                start_cap: Cap::Round,
+                end_cap: Cap::Round,
+                ..Default::default()
+            };
+            painter.stroke(path, &stroke, colors.foreground).draw();
+        } else if self.checked.is_none() && colors.foreground.components[3] > 0.0 {
+            let mid_y = box_rect.y0 + size * 0.5;
+            let mut path = BezPath::new();
+            path.move_to((box_rect.x0 + 0.28 * size, mid_y));
+            path.line_to((box_rect.x1 - 0.28 * size, mid_y));
+            let stroke = Stroke {
+                width: self.check_width.get(),
                 start_cap: Cap::Round,
                 end_cap: Cap::Round,
                 ..Default::default()
@@ -508,10 +552,10 @@ impl Widget for Checkbox {
         } else {
             node.add_action(AccessAction::Click);
         }
-        node.set_toggled(if self.checked {
-            Toggled::True
-        } else {
-            Toggled::False
+        node.set_toggled(match self.checked {
+            Some(true) => Toggled::True,
+            Some(false) => Toggled::False,
+            None => Toggled::Mixed,
         });
     }
 
@@ -588,5 +632,46 @@ mod tests {
 
         harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
         assert!(harness.pop_action_erased().is_none());
+    }
+
+    #[test]
+    fn indeterminate_checkbox_reports_mixed_and_resolves_to_checked() {
+        let widget = checkbox(false).indeterminate(true);
+        let mut harness = test_support::harness(widget);
+        harness.redraw();
+        let tag = harness.root_tag();
+
+        let node = harness
+            .access_node(tag)
+            .expect("checkbox should have an access node");
+        assert_eq!(node.toggled(), Some(Toggled::Mixed));
+
+        // Activating a mixed checkbox resolves to checked, like platform
+        // "select all" parents.
+        harness.mouse_click_on(tag, Some(PointerButton::Primary));
+        assert_eq!(
+            harness.pop_action::<CheckboxToggled>(),
+            Some((CheckboxToggled(true), harness.root_id()))
+        );
+    }
+
+    #[test]
+    fn set_state_updates_indeterminate_at_runtime() {
+        let mut harness = test_support::harness(checkbox(false));
+        let tag = harness.root_tag();
+
+        harness.edit_root_widget(|mut widget| Checkbox::set_state(&mut widget, true, true));
+        harness.redraw();
+        let node = harness
+            .access_node(tag)
+            .expect("checkbox should have an access node");
+        assert_eq!(node.toggled(), Some(Toggled::Mixed));
+
+        harness.edit_root_widget(|mut widget| Checkbox::set_state(&mut widget, false, false));
+        harness.redraw();
+        let node = harness
+            .access_node(tag)
+            .expect("checkbox should have an access node");
+        assert_eq!(node.toggled(), Some(Toggled::False));
     }
 }
