@@ -119,6 +119,8 @@ pub struct Slider {
     focus_ring: FocusRing,
     disabled: bool,
     has_label: bool,
+    /// Whether tick marks are painted for each step position.
+    show_ticks: bool,
     /// Track width assigned by the last layout; used to map pointer positions
     /// to values.
     track_width: f64,
@@ -153,6 +155,7 @@ impl Slider {
             focus_ring: FocusRing::default(),
             disabled: false,
             has_label: true,
+            show_ticks: true,
             track_width: MIN_TRACK_WIDTH,
         }
     }
@@ -195,6 +198,16 @@ impl Slider {
     /// Sets whether the label contributes to layout and spacing.
     pub fn has_label(mut self, has_label: bool) -> Self {
         self.has_label = has_label;
+        self
+    }
+
+    /// Sets whether tick marks are painted at each step position.
+    ///
+    /// Ticks are only drawn when a [`Slider::step`] interval is set and the
+    /// number of divisions stays within a paintable range. Enabled by
+    /// default.
+    pub fn show_ticks(mut self, show_ticks: bool) -> Self {
+        self.show_ticks = show_ticks;
         self
     }
 
@@ -299,6 +312,14 @@ impl Slider {
         if this.widget.has_label != has_label {
             this.widget.has_label = has_label;
             this.ctx.request_layout();
+        }
+    }
+
+    /// Updates whether tick marks are painted.
+    pub fn set_show_ticks(this: &mut WidgetMut<'_, Self>, show_ticks: bool) {
+        if this.widget.show_ticks != show_ticks {
+            this.widget.show_ticks = show_ticks;
+            this.ctx.request_pre_paint();
         }
     }
 
@@ -661,7 +682,8 @@ impl Widget for Slider {
         }
 
         // Tick marks for discrete sliders.
-        if let Some(step) = self.step
+        if self.show_ticks
+            && let Some(step) = self.step
             && let Some(divisions) = tick_divisions(self.min, self.max, step)
         {
             let tick_radius = (track_height * 0.5).min(2.0);
@@ -849,6 +871,7 @@ fn format_value(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::widgets::test_support;
 
     #[test]
     fn snap_clamps_and_snaps_relative_to_min() {
@@ -907,6 +930,30 @@ mod tests {
         assert_eq!(format_value(42.0), "42");
         assert_eq!(format_value(0.30000000000000004), "0.3");
         assert_eq!(format_value(-2.5), "-2.5");
+    }
+
+    #[test]
+    fn show_ticks_defaults_on_and_updates_at_runtime() {
+        let mut harness = test_support::harness(
+            Slider::new(
+                test_support::label("Value"),
+                0.0,
+                100.0,
+                50.0,
+                test_support::slider_colors(),
+            )
+            .has_label(false)
+            .step(10.0),
+        );
+        harness.edit_root_widget(|widget| assert!(widget.widget.show_ticks));
+
+        harness.edit_root_widget(|mut widget| Slider::set_show_ticks(&mut widget, false));
+        harness.edit_root_widget(|widget| assert!(!widget.widget.show_ticks));
+
+        harness.edit_root_widget(|mut widget| {
+            Slider::set_show_ticks(&mut widget, true);
+        });
+        harness.edit_root_widget(|widget| assert!(widget.widget.show_ticks));
     }
 
     mod interaction {

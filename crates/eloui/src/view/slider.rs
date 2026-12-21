@@ -119,6 +119,7 @@ pub fn slider<State: 'static, Action: 'static>(value: f64) -> SliderView<State, 
         min: 0.0,
         max: 1.0,
         step: None,
+        show_ticks: true,
         on_change: None,
         disabled: false,
         theme: None,
@@ -134,6 +135,7 @@ pub struct SliderView<State: 'static, Action: 'static> {
     min: f64,
     max: f64,
     step: Option<f64>,
+    show_ticks: bool,
     on_change: Option<SliderCallback<State, Action>>,
     disabled: bool,
     theme: Option<SliderTheme>,
@@ -154,11 +156,19 @@ impl<State: 'static, Action: 'static> SliderView<State, Action> {
         self
     }
 
-    /// Sets the stepping interval: values snap to `min + k * step` and
-    /// discrete tick marks are painted on the track. Non-positive steps are
-    /// ignored by the widget (continuous slider).
+    /// Sets the stepping interval: values snap to `min + k * step`.
+    /// Non-positive steps are ignored by the widget (continuous slider).
     pub fn step(mut self, step: f64) -> Self {
         self.step = Some(step);
+        self
+    }
+
+    /// Sets whether tick marks are painted at each step position.
+    ///
+    /// Ticks only appear when [`SliderView::step`] is set; enabled by
+    /// default.
+    pub fn show_ticks(mut self, show_ticks: bool) -> Self {
+        self.show_ticks = show_ticks;
         self
     }
 
@@ -243,6 +253,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for SliderVie
         .thumb_size(theme.thumb_size)
         .gap(theme.gap)
         .has_label(!self.label.is_empty())
+        .show_ticks(self.show_ticks)
         .focus_ring(focus_ring)
         .disabled(self.disabled);
         if let Some(step) = self.step {
@@ -287,6 +298,9 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for SliderVie
         }
         if !self.label.is_empty() != !prev.label.is_empty() {
             Slider::set_has_label(&mut element, !self.label.is_empty());
+        }
+        if self.show_ticks != prev.show_ticks {
+            Slider::set_show_ticks(&mut element, self.show_ticks);
         }
         if focus_ring != view_state.focus_ring {
             Slider::set_focus_ring(&mut element, focus_ring);
@@ -440,5 +454,15 @@ mod tests {
             data.color(ColorRole::Primary)
         );
         assert_eq!(slider.label_style, data.text_style(TextVariant::BodyMedium));
+    }
+
+    #[test]
+    fn show_ticks_builder_preserves_value() {
+        let view: SliderView<(), ()> = slider(0.5);
+        assert!(view.show_ticks);
+
+        let view: SliderView<(), ()> = slider(0.5).step(0.1).show_ticks(false);
+        assert!(!view.show_ticks);
+        assert_eq!(view.step, Some(0.1));
     }
 }
