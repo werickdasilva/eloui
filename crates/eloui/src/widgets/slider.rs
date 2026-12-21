@@ -857,9 +857,9 @@ fn tick_divisions(min: f64, max: f64, step: f64) -> Option<i64> {
     }
 }
 
-/// Formats a value for the accessibility node: integers without a decimal
-/// part, everything else cleaned of float noise.
-fn format_value(value: f64) -> String {
+/// Formats a value for display: integers without a decimal part, everything
+/// else cleaned of float noise.
+pub(crate) fn format_value(value: f64) -> String {
     let value = clean(value);
     if value.fract() == 0.0 && value.abs() < 1e15 {
         format!("{}", value as i64)

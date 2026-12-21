@@ -8,7 +8,7 @@ use crate::{
         Color, ColorScheme, ComponentTheme, FocusRing, TextStyle, TextTheme, TextVariant,
         ThemeData, focus_ring, resolve_component,
     },
-    widgets::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors},
+    widgets::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors, format_value},
 };
 use xilem::{
     Pod, ViewCtx,
@@ -120,6 +120,7 @@ pub fn slider<State: 'static, Action: 'static>(value: f64) -> SliderView<State, 
         max: 1.0,
         step: None,
         show_ticks: true,
+        show_value: false,
         on_change: None,
         disabled: false,
         theme: None,
@@ -136,6 +137,7 @@ pub struct SliderView<State: 'static, Action: 'static> {
     max: f64,
     step: Option<f64>,
     show_ticks: bool,
+    show_value: bool,
     on_change: Option<SliderCallback<State, Action>>,
     disabled: bool,
     theme: Option<SliderTheme>,
@@ -172,6 +174,16 @@ impl<State: 'static, Action: 'static> SliderView<State, Action> {
         self
     }
 
+    /// Sets whether the current value is shown next to the label.
+    ///
+    /// The value is appended to the label text as `"label: value"` (or shown
+    /// alone when there is no label) and updates live while dragging, since
+    /// the controlled value flows back through rebuilds.
+    pub fn show_value(mut self, show_value: bool) -> Self {
+        self.show_value = show_value;
+        self
+    }
+
     /// Sets the callback invoked with the new value when the slider moves
     /// (pointer drag, keyboard or accessibility actions).
     pub fn on_change(
@@ -201,6 +213,20 @@ impl<State: 'static, Action: 'static> SliderView<State, Action> {
         resolve_component(ctx, self.theme.as_ref())
     }
 
+    /// The text shown next to the track: the label, plus the current value
+    /// when [`SliderView::show_value`] is enabled.
+    fn display_text(&self) -> ArcStr {
+        if !self.show_value {
+            return self.label.clone();
+        }
+        let value = format_value(self.value);
+        if self.label.is_empty() {
+            value.into()
+        } else {
+            format!("{}: {}", self.label, value).into()
+        }
+    }
+
     fn styled_label(
         &self,
         theme: &SliderTheme,
@@ -210,7 +236,7 @@ impl<State: 'static, Action: 'static> SliderView<State, Action> {
         } else {
             theme.label_style.color
         };
-        label(self.label.clone())
+        label(self.display_text())
             .text_size(theme.label_style.font_size)
             .weight(theme.label_style.font_weight)
             .line_height(LineHeight::Absolute(theme.label_style.line_height))
@@ -252,7 +278,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for SliderVie
         .track_height(theme.track_height)
         .thumb_size(theme.thumb_size)
         .gap(theme.gap)
-        .has_label(!self.label.is_empty())
+        .has_label(!self.display_text().is_empty())
         .show_ticks(self.show_ticks)
         .focus_ring(focus_ring)
         .disabled(self.disabled);
@@ -296,8 +322,8 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for SliderVie
                 theme.gap,
             );
         }
-        if !self.label.is_empty() != !prev.label.is_empty() {
-            Slider::set_has_label(&mut element, !self.label.is_empty());
+        if !self.display_text().is_empty() != !prev.display_text().is_empty() {
+            Slider::set_has_label(&mut element, !self.display_text().is_empty());
         }
         if self.show_ticks != prev.show_ticks {
             Slider::set_show_ticks(&mut element, self.show_ticks);
@@ -464,5 +490,33 @@ mod tests {
         let view: SliderView<(), ()> = slider(0.5).step(0.1).show_ticks(false);
         assert!(!view.show_ticks);
         assert_eq!(view.step, Some(0.1));
+    }
+
+    #[test]
+    fn show_value_builder_preserves_value() {
+        let view: SliderView<(), ()> = slider(0.5);
+        assert!(!view.show_value);
+
+        let view: SliderView<(), ()> = slider(0.5).show_value(true);
+        assert!(view.show_value);
+    }
+
+    #[test]
+    fn display_text_appends_value_only_when_enabled() {
+        let plain: SliderView<(), ()> = slider(42.0).label("Volume");
+        assert_eq!(&*plain.display_text(), "Volume");
+
+        let with_value: SliderView<(), ()> =
+            slider(42.0).label("Volume").show_value(true);
+        assert_eq!(&*with_value.display_text(), "Volume: 42");
+
+        // Without a label the value stands alone and still counts as label
+        // content for layout.
+        let value_only: SliderView<(), ()> = slider(0.5).range(0.0, 1.0).show_value(true);
+        assert_eq!(&*value_only.display_text(), "0.5");
+        assert!(!value_only.display_text().is_empty());
+
+        let off: SliderView<(), ()> = slider(42.0).show_value(false);
+        assert!(off.display_text().is_empty());
     }
 }

@@ -35,6 +35,7 @@ pub use scroll_area::ScrollArea;
 pub(crate) use scroll_area::ScrollAreaStyle;
 pub use selector::{Selector, SelectorChanged, SelectorItemColors, SelectorMenuStyle};
 pub use slider::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors};
+pub(crate) use slider::format_value;
 pub use spinner::{Spinner, SpinnerColors};
 pub use switch::{Switch, SwitchToggled};
 pub use tag::{Tag, TagAction};
