@@ -35,7 +35,7 @@ pub use popover::{PopoverPanelBuilder, PopoverTheme, PopoverView, popover, popov
 pub use progress::{
     ProgressColors, ProgressShape, ProgressTheme, ProgressView, progress, progress_circular,
 };
-pub use radio::{RadioTheme, RadioView, radio};
+pub use radio::{RadioGroupView, RadioTheme, RadioView, radio, radio_group};
 pub use scroll_area::{ScrollAreaView, ScrollTheme, scroll_area};
 pub use selector::{SelectorTheme, SelectorView, selector};
 pub use slider::{SliderTheme, SliderView, slider};

@@ -7,7 +7,7 @@
 //! ```
 
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{button, radio, text};
+use eloui::view::{button, radio, radio_group, text};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
@@ -65,27 +65,15 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         )
         .variant(TextVariant::BodyLarge),
         button(toggle_label).on_press(toggle_theme).primary(),
-        radio(state.plan == Plan::Free)
-            .label("Free plan")
-            .on_change(|state: &mut AppState, selected| {
-                if selected {
-                    state.plan = Plan::Free;
-                }
-            }),
-        radio(state.plan == Plan::Pro).label("Pro plan").on_change(
-            |state: &mut AppState, selected| {
-                if selected {
-                    state.plan = Plan::Pro;
-                }
-            },
-        ),
-        radio(state.plan == Plan::Team)
-            .label("Team plan")
-            .on_change(|state: &mut AppState, selected| {
-                if selected {
-                    state.plan = Plan::Team;
-                }
-            }),
+        radio_group(
+            state.plan,
+            [
+                (Plan::Free, "Free plan"),
+                (Plan::Pro, "Pro plan"),
+                (Plan::Team, "Team plan"),
+            ],
+        )
+        .on_change(|state: &mut AppState, plan| state.plan = plan),
         radio(true).label("Enterprise (disabled)").disabled(true),
         text(format!("Selected plan: {}", state.plan.label())).variant(TextVariant::BodyMedium),
     ))

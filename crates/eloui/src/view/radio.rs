@@ -6,16 +6,22 @@ use super::color::darken;
 use crate::{
     theme::{
         Color, ColorScheme, ComponentTheme, FocusRing, TextStyle, TextTheme, TextVariant,
-        ThemeData, focus_ring, resolve_component,
+        ThemeData, current_theme, focus_ring, resolve_component,
     },
     widgets::{ButtonStateColors, Radio, RadioToggled, StatefulButtonColors},
 };
 use xilem::{
     Pod, ViewCtx,
     core::{MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker},
-    masonry::{core::ArcStr, layout::Length, parley::LineHeight, widgets::Label as MasonryLabel},
+    masonry::{
+        core::ArcStr,
+        layout::Length,
+        parley::LineHeight,
+        widgets::Flex as FlexWidget,
+        widgets::Label as MasonryLabel,
+    },
     style::Style,
-    view::label,
+    view::{AnyFlexChild, CrossAxisAlignment, Flex, FlexExt, FlexSpacer, flex_col, label},
 };
 
 /// The theme of [`RadioView`]s.
@@ -356,6 +362,202 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for RadioView
     }
 }
 
+type RadioGroupCallback<State, Action, V> =
+    Arc<dyn Fn(&mut State, V) -> Action + Send + Sync>;
+
+/// The flex view produced by [`RadioGroupView`].
+type GroupFlex<State, Action> = Flex<Vec<AnyFlexChild<State, Action>>, State, Action>;
+
+/// Creates a vertical group of themed radio buttons bound to `selected`.
+///
+/// Each `(value, label)` pair becomes one [`RadioView`]; the option whose
+/// value equals `selected` is checked. Activating an option invokes
+/// [`RadioGroupView::on_change`] with its value, so a single callback can
+/// store the selection — typically a field or enum variant — in the app
+/// state.
+///
+/// This is equivalent to stacking one [`radio`] per option with a shared
+/// `checked == value` comparison and per-option callbacks, without the
+/// boilerplate.
+pub fn radio_group<State: 'static, Action: 'static, V, S>(
+    selected: V,
+    options: impl IntoIterator<Item = (V, S)>,
+) -> RadioGroupView<State, Action, V>
+where
+    V: Clone + PartialEq + 'static,
+    S: Into<ArcStr>,
+{
+    RadioGroupView {
+        selected,
+        options: options
+            .into_iter()
+            .map(|(value, label)| (value, label.into()))
+            .collect(),
+        on_change: None,
+        disabled: false,
+        gap: None,
+        theme: None,
+        phantom: PhantomData,
+    }
+}
+
+/// The [`View`] created by [`radio_group`].
+///
+/// Renders as a vertical [`flex_col`] of [`RadioView`]s. Because its element
+/// is a regular widget pod, it can be nested inside other layouts like any
+/// other view.
+#[must_use = "View values do nothing unless provided to Xilem."]
+pub struct RadioGroupView<State: 'static, Action: 'static, V: 'static> {
+    selected: V,
+    options: Vec<(V, ArcStr)>,
+    on_change: Option<RadioGroupCallback<State, Action, V>>,
+    disabled: bool,
+    gap: Option<Length>,
+    theme: Option<RadioTheme>,
+    phantom: PhantomData<fn() -> (State, Action)>,
+}
+
+impl<State: 'static, Action: 'static, V: Clone + PartialEq + 'static>
+    RadioGroupView<State, Action, V>
+{
+    /// Sets the callback invoked with an option's value when it is
+    /// activated.
+    pub fn on_change(
+        mut self,
+        on_change: impl Fn(&mut State, V) -> Action + Send + Sync + 'static,
+    ) -> Self {
+        self.on_change = Some(Arc::new(on_change));
+        self
+    }
+
+    /// Sets whether every option in the group is disabled.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Sets the gap between options.
+    ///
+    /// When unset, the gap comes from the active theme's `spacing.sm`,
+    /// falling back to 8px.
+    pub fn gap(mut self, gap: Length) -> Self {
+        self.gap = Some(gap);
+        self
+    }
+
+    /// Sets a per-instance theme override applied to every option.
+    ///
+    /// This takes precedence over a `RadioTheme` provided in the
+    /// environment and over the radio theme derived from [`ThemeData`].
+    pub fn theme(mut self, theme: RadioTheme) -> Self {
+        self.theme = Some(theme);
+        self
+    }
+
+    /// The resolved vertical spacing between options.
+    fn resolve_gap(&self, ctx: &mut ViewCtx) -> Length {
+        self.gap
+            .or_else(|| current_theme(ctx).map(|theme| Length::px(theme.spacing().sm)))
+            .unwrap_or(Length::px(8.0))
+    }
+}
+
+impl<State: 'static, Action: 'static, V: Clone + PartialEq + Send + Sync + 'static>
+    RadioGroupView<State, Action, V>
+{
+    /// Builds the inner flex of radio views for the current options.
+    ///
+    /// Spacers are interleaved between the options rather than using
+    /// [`Flex::gap`], which wraps the view in a property type and would hide
+    /// the concrete element type needed by [`View`].
+    fn content_view(&self, gap: Length) -> GroupFlex<State, Action> {
+        let mut children = Vec::with_capacity(self.options.len() * 2);
+        for (index, (value, label)) in self.options.iter().enumerate() {
+            if index > 0 {
+                children.push(AnyFlexChild::Spacer(FlexSpacer::Fixed(gap)));
+            }
+            let mut view = radio::<State, Action>(*value == self.selected)
+                .label(label.clone())
+                .disabled(self.disabled);
+            if let Some(theme) = &self.theme {
+                view = view.theme(theme.clone());
+            }
+            if let Some(on_change) = &self.on_change {
+                let on_change = on_change.clone();
+                let value = value.clone();
+                view = view.on_change(move |state, _checked| on_change(state, value.clone()));
+            }
+            children.push(view.into_any_flex());
+        }
+
+        flex_col(children).cross_axis_alignment(CrossAxisAlignment::Start)
+    }
+}
+
+/// The resolved state retained by a [`RadioGroupView`] between rebuilds.
+pub struct RadioGroupViewState<State: 'static, Action: 'static> {
+    gap: Length,
+    inner: <GroupFlex<State, Action> as View<State, Action, ViewCtx>>::ViewState,
+}
+
+impl<State: 'static, Action: 'static, V: Clone + PartialEq + Send + Sync + 'static> ViewMarker
+    for RadioGroupView<State, Action, V>
+{
+}
+
+impl<State: 'static, Action: 'static, V: Clone + PartialEq + Send + Sync + 'static>
+    View<State, Action, ViewCtx> for RadioGroupView<State, Action, V>
+{
+    type Element = Pod<FlexWidget>;
+    type ViewState = RadioGroupViewState<State, Action>;
+
+    fn build(
+        &self,
+        ctx: &mut ViewCtx,
+        app_state: &mut State,
+    ) -> (Self::Element, Self::ViewState) {
+        let gap = self.resolve_gap(ctx);
+        let (element, inner) = self.content_view(gap).build(ctx, app_state);
+        (element, RadioGroupViewState { gap, inner })
+    }
+
+    fn rebuild(
+        &self,
+        prev: &Self,
+        view_state: &mut Self::ViewState,
+        ctx: &mut ViewCtx,
+        element: Mut<'_, Self::Element>,
+        app_state: &mut State,
+    ) {
+        let gap = self.resolve_gap(ctx);
+        let inner = self.content_view(gap);
+        let prev_inner = prev.content_view(view_state.gap);
+        inner.rebuild(&prev_inner, &mut view_state.inner, ctx, element, app_state);
+        view_state.gap = gap;
+    }
+
+    fn teardown(
+        &self,
+        view_state: &mut Self::ViewState,
+        ctx: &mut ViewCtx,
+        element: Mut<'_, Self::Element>,
+    ) {
+        self.content_view(view_state.gap)
+            .teardown(&mut view_state.inner, ctx, element);
+    }
+
+    fn message(
+        &self,
+        view_state: &mut Self::ViewState,
+        message_ctx: &mut MessageCtx,
+        element: Mut<'_, Self::Element>,
+        app_state: &mut State,
+    ) -> MessageResult<Action> {
+        self.content_view(view_state.gap)
+            .message(&mut view_state.inner, message_ctx, element, app_state)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -411,5 +613,23 @@ mod tests {
         let radio = data.component::<RadioTheme>();
         assert_eq!(radio.checked.normal.border, data.color(ColorRole::Primary));
         assert_eq!(radio.label_style, data.text_style(TextVariant::BodyMedium));
+    }
+
+    #[test]
+    fn radio_group_builder_preserves_values() {
+        let view: RadioGroupView<(), (), i32> = radio_group(
+            2,
+            [(1, "One"), (2, "Two"), (3, "Three")],
+        )
+        .disabled(true)
+        .gap(Length::px(12.0));
+
+        assert_eq!(view.selected, 2);
+        assert_eq!(view.options.len(), 3);
+        assert_eq!(&*view.options[1].1, "Two");
+        assert!(view.disabled);
+        assert_eq!(view.gap, Some(Length::px(12.0)));
+        assert!(view.on_change.is_none());
+        assert!(view.theme.is_none());
     }
 }
