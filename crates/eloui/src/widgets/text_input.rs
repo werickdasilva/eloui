@@ -17,6 +17,7 @@ use xilem::masonry::{
 };
 
 use crate::theme::FocusRing;
+use crate::widgets::PasswordText;
 use crate::widgets::paint_focus_ring_when;
 use xilem::dpi::PhysicalPosition;
 
@@ -278,6 +279,18 @@ impl Widget for ReadOnlyText {
     }
 }
 
+/// Which concrete widget currently fills the [`TextInput`]'s inner slot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InnerKind {
+    /// Masonry's editable [`MasonryTextInput`].
+    Editable,
+    /// [`ReadOnlyText`], selectable but not editable.
+    ReadOnly,
+    /// [`PasswordText`], which obscures its contents; editable unless the
+    /// input is also read-only.
+    Password,
+}
+
 /// A single-line text input widget with themed colors and a focus ring.
 ///
 /// This widget wraps Masonry's
@@ -295,6 +308,7 @@ pub struct TextInput {
     helper: Option<WidgetPod<dyn Widget>>,
     text_area_id: WidgetId,
     read_only: bool,
+    password: bool,
     icon_gap: Length,
     clear_zone: Length,
     clear_color: xilem::Color,
@@ -314,13 +328,23 @@ impl TextInput {
     /// Creates a text input wrapping a Masonry [`TextInput`].
     pub fn new(input: NewWidget<MasonryTextInput>, colors: TextInputStateColors) -> Self {
         let text_area_id = input.widget.area_pod().id();
-        Self::with_inner(input.erased(), colors, text_area_id, false)
+        Self::with_inner(input.erased(), colors, text_area_id, false, false)
     }
 
     /// Creates a read-only text input wrapping a [`ReadOnlyText`].
     pub fn new_read_only(input: NewWidget<ReadOnlyText>, colors: TextInputStateColors) -> Self {
         let text_area_id = input.widget.area_pod().id();
-        Self::with_inner(input.erased(), colors, text_area_id, true)
+        Self::with_inner(input.erased(), colors, text_area_id, true, false)
+    }
+
+    /// Creates a password text input wrapping a [`PasswordText`].
+    ///
+    /// The inner widget's own id is used as the text area id, since
+    /// [`PasswordText`] handles editing and emits [`TextAction`](xilem::masonry::widgets::TextAction)
+    /// directly rather than through a child text area.
+    pub fn new_password(input: NewWidget<PasswordText>, colors: TextInputStateColors) -> Self {
+        let text_area_id = input.id();
+        Self::with_inner(input.erased(), colors, text_area_id, false, true)
     }
 
     fn with_inner(
@@ -328,6 +352,7 @@ impl TextInput {
         colors: TextInputStateColors,
         text_area_id: WidgetId,
         read_only: bool,
+        password: bool,
     ) -> Self {
         let clear_color = colors.normal.border;
         Self {
@@ -337,6 +362,7 @@ impl TextInput {
             helper: None,
             text_area_id,
             read_only,
+            password,
             icon_gap: Length::ZERO,
             clear_zone: Length::ZERO,
             clear_color,
@@ -547,6 +573,75 @@ impl TextInput {
         }
     }
 
+    /// Which inner widget kind the current flag combination selects.
+    fn kind(&self) -> InnerKind {
+        if self.password {
+            InnerKind::Password
+        } else if self.read_only {
+            InnerKind::ReadOnly
+        } else {
+            InnerKind::Editable
+        }
+    }
+
+    /// Swaps the inner text widget to match `read_only`/`password`,
+    /// preserving the text. Returns the [`WidgetId`] of the new inner text
+    /// widget, which changes on every swap.
+    fn sync_mode(this: &mut WidgetMut<'_, Self>, read_only: bool, password: bool) -> WidgetId {
+        if this.widget.read_only == read_only && this.widget.password == password {
+            return this.widget.text_area_id;
+        }
+
+        // Read the text before flipping the flags: the helpers below pick the
+        // inner widget type based on them.
+        let text = Self::text(this);
+        this.widget.read_only = read_only;
+        this.widget.password = password;
+        let (input, text_area_id) = match Self::kind_of(read_only, password) {
+            InnerKind::ReadOnly => {
+                let widget = ReadOnlyText::from_text_area(NewWidget::new(
+                    MasonryTextArea::new_immutable(&text).with_text_alignment(TextAlign::Start),
+                ))
+                .clip(true);
+                let id = widget.area_pod().id();
+                (NewWidget::new(widget).erased().to_pod(), id)
+            }
+            InnerKind::Password => {
+                let widget = NewWidget::new(
+                    PasswordText::new(&text)
+                        .editable(!read_only)
+                        .with_clip(true)
+                        .with_text_alignment(TextAlign::Start),
+                );
+                let id = widget.id();
+                (widget.erased().to_pod(), id)
+            }
+            InnerKind::Editable => {
+                let widget = MasonryTextInput::new(&text)
+                    .with_clip(true)
+                    .with_text_alignment(TextAlign::Start);
+                let id = widget.area_pod().id();
+                (NewWidget::new(widget).erased().to_pod(), id)
+            }
+        };
+        this.widget.text_area_id = text_area_id;
+        let old = std::mem::replace(&mut this.widget.input, input);
+        this.ctx.remove_child(old);
+        this.ctx.children_changed();
+        this.ctx.request_layout();
+        text_area_id
+    }
+
+    fn kind_of(read_only: bool, password: bool) -> InnerKind {
+        if password {
+            InnerKind::Password
+        } else if read_only {
+            InnerKind::ReadOnly
+        } else {
+            InnerKind::Editable
+        }
+    }
+
     /// Updates the read-only state at runtime.
     ///
     /// Switching modes replaces the inner text widget while preserving its
@@ -554,61 +649,62 @@ impl TextInput {
     /// should re-apply styling after this call. Returns the [`WidgetId`] of
     /// the new inner text area, which changes on every swap.
     pub fn set_read_only(this: &mut WidgetMut<'_, Self>, read_only: bool) -> WidgetId {
-        if this.widget.read_only == read_only {
-            return this.widget.text_area_id;
-        }
+        let password = this.widget.password;
+        Self::sync_mode(this, read_only, password)
+    }
 
-        // Read the text before flipping the flag: the helpers below pick the
-        // inner widget type based on `read_only`.
-        let text = Self::text(this);
-        this.widget.read_only = read_only;
-        let (input, text_area_id) = if read_only {
-            let widget = ReadOnlyText::from_text_area(NewWidget::new(
-                MasonryTextArea::new_immutable(&text).with_text_alignment(TextAlign::Start),
-            ))
-            .clip(true);
-            let id = widget.area_pod().id();
-            (NewWidget::new(widget).erased(), id)
-        } else {
-            let widget = MasonryTextInput::new(&text)
-                .with_clip(true)
-                .with_text_alignment(TextAlign::Start);
-            let id = widget.area_pod().id();
-            (NewWidget::new(widget).erased(), id)
-        };
-        this.widget.text_area_id = text_area_id;
-        let old = std::mem::replace(&mut this.widget.input, input.to_pod());
-        this.ctx.remove_child(old);
-        this.ctx.children_changed();
-        this.ctx.request_layout();
-        text_area_id
+    /// Updates the password state at runtime.
+    ///
+    /// Switching modes replaces the inner text widget while preserving its
+    /// text, but selection, placeholder and text styles are reset; callers
+    /// should re-apply styling after this call. Returns the [`WidgetId`] of
+    /// the new inner text widget, which changes on every swap.
+    pub fn set_password(this: &mut WidgetMut<'_, Self>, password: bool) -> WidgetId {
+        let read_only = this.widget.read_only;
+        Self::sync_mode(this, read_only, password)
     }
 
     /// Returns the text currently shown in the inner text area.
     pub fn text(this: &mut WidgetMut<'_, Self>) -> String {
+        let kind = this.widget.kind();
         let mut input = this.ctx.get_mut(&mut this.widget.input);
-        if this.widget.read_only {
-            let mut area = input.downcast::<ReadOnlyText>();
-            let area = ReadOnlyText::area_mut(&mut area);
-            area.widget.text().to_string()
-        } else {
-            let mut input = input.downcast::<MasonryTextInput>();
-            let area = MasonryTextInput::text_mut(&mut input);
-            area.widget.text().to_string()
+        match kind {
+            InnerKind::ReadOnly => {
+                let mut area = input.downcast::<ReadOnlyText>();
+                let area = ReadOnlyText::area_mut(&mut area);
+                area.widget.text().to_string()
+            }
+            InnerKind::Password => {
+                let mut area = input.downcast::<PasswordText>();
+                PasswordText::text(&mut area)
+            }
+            InnerKind::Editable => {
+                let mut input = input.downcast::<MasonryTextInput>();
+                let area = MasonryTextInput::text_mut(&mut input);
+                area.widget.text().to_string()
+            }
         }
     }
 
     /// Replaces the text of the inner text area.
     pub fn reset_text(this: &mut WidgetMut<'_, Self>, text: &str) {
+        let kind = this.widget.kind();
         let mut input = this.ctx.get_mut(&mut this.widget.input);
-        if this.widget.read_only {
-            let mut area = input.downcast::<ReadOnlyText>();
-            let mut area = ReadOnlyText::area_mut(&mut area);
-            MasonryTextArea::reset_text(&mut area, text);
-        } else {
-            let mut input = input.downcast::<MasonryTextInput>();
-            let mut area = MasonryTextInput::text_mut(&mut input);
-            MasonryTextArea::reset_text(&mut area, text);
+        match kind {
+            InnerKind::ReadOnly => {
+                let mut area = input.downcast::<ReadOnlyText>();
+                let mut area = ReadOnlyText::area_mut(&mut area);
+                MasonryTextArea::reset_text(&mut area, text);
+            }
+            InnerKind::Password => {
+                let mut area = input.downcast::<PasswordText>();
+                PasswordText::reset_text(&mut area, text);
+            }
+            InnerKind::Editable => {
+                let mut input = input.downcast::<MasonryTextInput>();
+                let mut area = MasonryTextInput::text_mut(&mut input);
+                MasonryTextArea::reset_text(&mut area, text);
+            }
         }
     }
 
@@ -617,15 +713,23 @@ impl TextInput {
         this: &mut WidgetMut<'_, Self>,
         style: StyleProperty,
     ) -> Option<StyleProperty> {
+        let kind = this.widget.kind();
         let mut input = this.ctx.get_mut(&mut this.widget.input);
-        if this.widget.read_only {
-            let mut area = input.downcast::<ReadOnlyText>();
-            let mut area = ReadOnlyText::area_mut(&mut area);
-            MasonryTextArea::insert_style(&mut area, style)
-        } else {
-            let mut input = input.downcast::<MasonryTextInput>();
-            let mut area = MasonryTextInput::text_mut(&mut input);
-            MasonryTextArea::insert_style(&mut area, style)
+        match kind {
+            InnerKind::ReadOnly => {
+                let mut area = input.downcast::<ReadOnlyText>();
+                let mut area = ReadOnlyText::area_mut(&mut area);
+                MasonryTextArea::insert_style(&mut area, style)
+            }
+            InnerKind::Password => {
+                let mut area = input.downcast::<PasswordText>();
+                PasswordText::insert_style(&mut area, style)
+            }
+            InnerKind::Editable => {
+                let mut input = input.downcast::<MasonryTextInput>();
+                let mut area = MasonryTextInput::text_mut(&mut input);
+                MasonryTextArea::insert_style(&mut area, style)
+            }
         }
     }
 
@@ -634,15 +738,23 @@ impl TextInput {
         this: &mut WidgetMut<'_, Self>,
         prop: P,
     ) -> Option<P> {
+        let kind = this.widget.kind();
         let mut input = this.ctx.get_mut(&mut this.widget.input);
-        if this.widget.read_only {
-            let mut area = input.downcast::<ReadOnlyText>();
-            let mut area = ReadOnlyText::area_mut(&mut area);
-            area.insert_prop(prop)
-        } else {
-            let mut input = input.downcast::<MasonryTextInput>();
-            let mut area = MasonryTextInput::text_mut(&mut input);
-            area.insert_prop(prop)
+        match kind {
+            InnerKind::ReadOnly => {
+                let mut area = input.downcast::<ReadOnlyText>();
+                let mut area = ReadOnlyText::area_mut(&mut area);
+                area.insert_prop(prop)
+            }
+            InnerKind::Password => {
+                let mut area = input.downcast::<PasswordText>();
+                area.insert_prop(prop)
+            }
+            InnerKind::Editable => {
+                let mut input = input.downcast::<MasonryTextInput>();
+                let mut area = MasonryTextInput::text_mut(&mut input);
+                area.insert_prop(prop)
+            }
         }
     }
 
@@ -914,9 +1026,14 @@ impl Widget for TextInput {
         let gap = self.icon_gap.get().max(0.0);
         let clear_zone = self.effective_clear_zone().get().max(0.0);
         let helper_gap = self.helper_gap.get().max(0.0);
+        // The bottom border-box inset (padding plus border width) separates
+        // the content box from the widget's bottom edge; the helper is
+        // placed inside that strip so it starts `helper_gap` below the
+        // visible border instead of overlapping it.
+        let bottom_inset = ctx.border_box_insets().y1;
 
-        // The helper occupies the bottom strip of the content box; the
-        // bordered field keeps the remaining height on top.
+        // The helper occupies the bottom strip below the bordered field;
+        // the field keeps the remaining height on top.
         let (field_height, helper_height) = match self.helper.as_mut() {
             Some(helper) => {
                 let avail = (size.height - helper_gap).max(0.0);
@@ -925,7 +1042,10 @@ impl Widget for TextInput {
                     ctx.compute_size(helper, SizeDef::fit(max_content), max_content.into());
                 let helper_height = helper_size.height.min(avail);
                 ctx.run_layout(helper, Size::new(size.width, helper_height));
-                ctx.place_child(helper, Point::new(0.0, avail - helper_height + helper_gap));
+                ctx.place_child(
+                    helper,
+                    Point::new(0.0, size.height - helper_height + bottom_inset),
+                );
                 ((size.height - helper_gap - helper_height).max(0.0), helper_height)
             }
             None => (size.height, 0.0),
@@ -1108,7 +1228,8 @@ impl Widget for TextInput {
     fn accessibility_role(&self) -> Role {
         // In editable mode the inner Masonry TextInput provides the text
         // input node; in read-only mode this widget is the accessible field.
-        if self.read_only {
+        // PasswordText always provides its own (masked) node.
+        if self.read_only && !self.password {
             Role::TextInput
         } else {
             Role::GenericContainer
@@ -1121,7 +1242,7 @@ impl Widget for TextInput {
         _props: &PropertiesRef<'_>,
         node: &mut Node,
     ) {
-        if self.read_only {
+        if self.read_only && !self.password {
             node.set_read_only();
         }
     }
@@ -1207,6 +1328,7 @@ mod tests {
 
     mod interaction {
         use super::*;
+        use crate::widgets::PasswordText;
         use crate::widgets::test_support;
         use xilem::masonry::{
             core::{
@@ -1250,6 +1372,78 @@ mod tests {
             assert!(harness.pop_action_erased().is_none());
             harness.edit_root_widget(|mut input| {
                 assert_eq!(TextInput::text(&mut input), "hello");
+            });
+        }
+
+        fn password_input() -> TextInput {
+            TextInput::new_password(
+                NewWidget::new(PasswordText::new("s3cret")),
+                test_colors(),
+            )
+        }
+
+        #[test]
+        fn password_input_edits_real_text_behind_mask() {
+            let mut harness = test_support::harness(password_input());
+            let tag = harness.root_tag();
+
+            harness.mouse_move_to_unchecked(tag);
+            harness.mouse_button_press(Some(PointerButton::Primary));
+            harness.mouse_button_release(Some(PointerButton::Primary));
+            harness.process_text_event(TextEvent::key_down(Key::Character("!".into())));
+
+            let (action, _) = harness.pop_action::<TextAction>().expect("changed action");
+            assert_eq!(action, TextAction::Changed("s3cret!".into()));
+            harness.edit_root_widget(|mut input| {
+                assert_eq!(TextInput::text(&mut input), "s3cret!");
+            });
+        }
+
+        #[test]
+        fn set_password_swaps_inner_widget_and_preserves_text() {
+            let mut harness = test_support::harness(editable_input());
+
+            harness.edit_root_widget(|mut input| {
+                assert_eq!(input.widget.kind(), InnerKind::Editable);
+                let editable_id = TextInput::text_area_id(&input);
+                let password_id = TextInput::set_password(&mut input, true);
+                assert_eq!(input.widget.kind(), InnerKind::Password);
+                assert!(input.widget.password);
+                assert_ne!(editable_id, password_id);
+            });
+
+            harness.edit_root_widget(|mut input| {
+                assert_eq!(TextInput::text(&mut input), "hello");
+                let password_id = TextInput::text_area_id(&input);
+                let restored_id = TextInput::set_password(&mut input, false);
+                assert_eq!(input.widget.kind(), InnerKind::Editable);
+                assert_ne!(password_id, restored_id);
+            });
+
+            harness.edit_root_widget(|mut input| {
+                assert_eq!(TextInput::text(&mut input), "hello");
+            });
+        }
+
+        #[test]
+        fn password_read_only_ignores_typing() {
+            let mut harness = test_support::harness(password_input());
+
+            harness.edit_root_widget(|mut input| {
+                TextInput::set_read_only(&mut input, true);
+            });
+
+            let tag = harness.root_tag();
+            harness.mouse_move_to_unchecked(tag);
+            harness.mouse_button_press(Some(PointerButton::Primary));
+            harness.mouse_button_release(Some(PointerButton::Primary));
+            harness.process_text_event(TextEvent::key_down(Key::Character("x".into())));
+            harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::Backspace)));
+
+            assert!(harness.pop_action_erased().is_none());
+            harness.edit_root_widget(|mut input| {
+                assert_eq!(TextInput::text(&mut input), "s3cret");
+                assert_eq!(input.widget.kind(), InnerKind::Password);
             });
         }
 

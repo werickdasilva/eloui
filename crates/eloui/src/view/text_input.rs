@@ -8,8 +8,8 @@ use crate::{
         TextVariant, ThemeData, focus_ring, resolve_component,
     },
     widgets::{
-        PointerTransparent, ReadOnlyText, TextInput as ThemedTextInput, TextInputAction,
-        TextInputColors, TextInputStateColors,
+        PasswordText, PointerTransparent, ReadOnlyText, TextInput as ThemedTextInput,
+        TextInputAction, TextInputColors, TextInputStateColors,
     },
 };
 use xilem::{
@@ -157,6 +157,7 @@ pub fn text_input<State: 'static, Action: 'static>(
         placeholder: ArcStr::default(),
         disabled: false,
         read_only: false,
+        password: false,
         error: false,
         helper_text: None,
         error_text: None,
@@ -179,6 +180,7 @@ pub struct TextInputView<State: 'static, Action: 'static> {
     placeholder: ArcStr,
     disabled: bool,
     read_only: bool,
+    password: bool,
     error: bool,
     helper_text: Option<ArcStr>,
     error_text: Option<ArcStr>,
@@ -236,6 +238,18 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
     /// selected and copied. The clear affordance is hidden in this mode.
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
+        self
+    }
+
+    /// Sets whether the field obscures its contents as a password.
+    ///
+    /// The entered text is displayed as bullets and is never exposed to
+    /// accessibility APIs; the real text is still delivered to
+    /// [`on_change`](Self::on_change). Combined with
+    /// [`read_only`](Self::read_only), the field shows masked text that
+    /// cannot be edited.
+    pub fn password(mut self, password: bool) -> Self {
+        self.password = password;
         self
     }
 
@@ -334,6 +348,21 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
 
     fn read_only_area(&self, style: TextStyle) -> widgets::TextArea<false> {
         Self::styled_area(widgets::TextArea::new_immutable(&self.value), style)
+    }
+
+    /// Builds the masked single-line editor used in password mode.
+    fn password_area(&self, style: TextStyle) -> PasswordText {
+        PasswordText::new(&self.value)
+            .editable(!self.read_only)
+            .with_clip(true)
+            .with_text_alignment(TextAlign::Start)
+            .with_placeholder(self.placeholder.clone())
+            .with_style(StyleProperty::FontSize(style.font_size))
+            .with_style(StyleProperty::FontWeight(style.font_weight))
+            .with_style(StyleProperty::LineHeight(LineHeight::Absolute(
+                style.line_height,
+            )))
+            .with_style(StyleProperty::LetterSpacing(style.letter_spacing))
     }
 
     /// The helper text and color currently shown below the field.
@@ -518,8 +547,13 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         });
         props.insert(PlaceholderColor::new(theme.placeholder_color));
 
-        // Ensure that the actions from the inner TextArea are routed here.
-        let mut widget = if self.read_only {
+        // Ensure that the actions from the inner text widget are routed here.
+        let mut widget = if self.password {
+            let input = NewWidget::new(self.password_area(theme.text_style)).with_props(props);
+            let area_id = input.id();
+            ctx.record_action_source(area_id);
+            ThemedTextInput::new_password(input, theme.colors)
+        } else if self.read_only {
             let area = self.read_only_area(theme.text_style);
             let inner =
                 ReadOnlyText::from_text_area(NewWidget::new(area).with_props(text_props))
@@ -617,12 +651,24 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         if self.disabled != prev.disabled {
             ThemedTextInput::set_disabled(&mut element, self.disabled);
         }
-        let inner_changed = self.read_only != prev.read_only;
+        let inner_changed =
+            self.read_only != prev.read_only || self.password != prev.password;
         if inner_changed {
             // The inner text widget is swapped; its id changes, so action
             // routing must be re-registered and styling re-applied below.
-            let area_id = ThemedTextInput::set_read_only(&mut element, self.read_only);
-            ctx.record_action_source(area_id);
+            // Read-only is applied first so a simultaneous change of both
+            // flags converges on the right inner widget; the id returned by
+            // the last swap is the final action source.
+            let mut area_id = None;
+            if self.read_only != prev.read_only {
+                area_id = Some(ThemedTextInput::set_read_only(&mut element, self.read_only));
+            }
+            if self.password != prev.password {
+                area_id = Some(ThemedTextInput::set_password(&mut element, self.password));
+            }
+            if let Some(area_id) = area_id {
+                ctx.record_action_source(area_id);
+            }
         }
         if (theme.corner_radius, theme.min_height)
             != (previous_theme.corner_radius, previous_theme.min_height)
@@ -646,8 +692,13 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         }
         if (self.placeholder != prev.placeholder || inner_changed) && !self.read_only {
             let mut input = ThemedTextInput::input_mut(&mut element);
-            let mut input = input.downcast::<widgets::TextInput>();
-            widgets::TextInput::set_placeholder(&mut input, self.placeholder.clone());
+            if self.password {
+                let mut input = input.downcast::<PasswordText>();
+                PasswordText::set_placeholder(&mut input, self.placeholder.clone());
+            } else {
+                let mut input = input.downcast::<widgets::TextInput>();
+                widgets::TextInput::set_placeholder(&mut input, self.placeholder.clone());
+            }
         }
 
         ThemedTextInput::set_clear_zone(&mut element, self.effective_clear_zone(&theme));
@@ -1047,6 +1098,13 @@ mod tests {
     fn read_only_builder_preserves_value() {
         let view: TextInputView<(), ()> = text_input("query").read_only(true);
         assert!(view.read_only);
+    }
+
+    #[test]
+    fn password_builder_preserves_value() {
+        let view: TextInputView<(), ()> = text_input("query").password(true);
+        assert!(view.password);
+        assert!(!view.read_only);
     }
 
     #[test]

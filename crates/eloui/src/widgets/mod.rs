@@ -5,6 +5,7 @@ mod button;
 mod checkbox;
 mod focus_ring;
 mod overlay;
+mod password_text;
 mod popover;
 mod progress;
 mod radio;
@@ -26,6 +27,7 @@ pub use button::{Button, ButtonIconPosition, ButtonStateColors, StatefulButtonCo
 pub use checkbox::{Checkbox, CheckboxToggled};
 pub(crate) use focus_ring::{paint_focus_ring, paint_focus_ring_when};
 pub use overlay::{Overlay, OverlayAlign, OverlayPlacement, OverlaySide};
+pub use password_text::PasswordText;
 pub use popover::{Popover, PopoverOptions, PopoverPanelStyle};
 pub use progress::{Progress, ProgressColors, ProgressShape};
 pub use radio::{Radio, RadioToggled};

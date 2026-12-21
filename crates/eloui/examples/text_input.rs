@@ -53,6 +53,7 @@ struct AppState {
     email: String,
     search: String,
     handle: String,
+    password: String,
     submitted: Option<String>,
 }
 
@@ -75,6 +76,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         "Switch to dark theme"
     };
     let email_error = !state.email.is_empty() && !state.email.contains('@');
+    let password_error = !state.password.is_empty() && state.password.len() < 8;
     let icon_color = theme.color(ColorRole::OnSurfaceVariant);
     let submitted = state.submitted.clone();
 
@@ -133,8 +135,28 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
             .on_change(|state: &mut AppState, value| {
                 state.handle = value;
             }),
-        text("Disabled").variant(TextVariant::LabelMedium),
-        text_input("Unavailable value").disabled(true),
+        // Nested so the outer tuple stays within the 16-element limit.
+        flex_col((
+            text("Password").variant(TextVariant::LabelMedium),
+            text_input(state.password.clone())
+                .placeholder("At least 8 characters")
+                .password(true)
+                .clearable()
+                .error(password_error)
+                .helper_text("The text is masked while typing.")
+                .error_text("Password must be at least 8 characters.")
+                .on_change(|state: &mut AppState, value| {
+                    state.password = value;
+                }),
+        ))
+        .cross_axis_alignment(CrossAxisAlignment::Stretch)
+        .gap(Length::px(spacing.sm)),
+        flex_col((
+            text("Disabled").variant(TextVariant::LabelMedium),
+            text_input("Unavailable value").disabled(true),
+        ))
+        .cross_axis_alignment(CrossAxisAlignment::Stretch)
+        .gap(Length::px(spacing.sm)),
         text(format!("name: {:?}", state.name)).variant(TextVariant::BodyMedium),
         match submitted {
             Some(submitted) => {
@@ -167,6 +189,7 @@ fn main() -> Result<(), EventLoopError> {
             email: String::new(),
             search: String::new(),
             handle: String::new(),
+            password: String::new(),
             submitted: None,
         },
         app_logic,
