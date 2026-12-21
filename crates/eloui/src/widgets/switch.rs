@@ -12,13 +12,16 @@ use xilem::masonry::{
     imaging::Painter,
     kurbo::{Axis, Circle, Point, Rect, Size, Stroke},
     layout::{LayoutSize, LenReq, Length, SizeDef},
-    properties::ContentColor,
+    properties::{ContentColor, types::AnimatedF32},
 };
 
 use crate::{
     theme::FocusRing,
     widgets::{Button, ButtonStateColors, StatefulButtonColors, paint_focus_ring},
 };
+
+/// Duration of the thumb slide animation, in milliseconds.
+const THUMB_SLIDE_MILLIS: f32 = 200.0;
 
 /// The action emitted by [`Switch`] when it is activated.
 ///
@@ -37,6 +40,8 @@ pub struct SwitchToggled(pub bool);
 pub struct Switch {
     label: WidgetPod<dyn Widget>,
     checked: bool,
+    /// Thumb position along the track: `0.0` unchecked, `1.0` checked.
+    thumb_position: AnimatedF32,
     unchecked_colors: StatefulButtonColors,
     checked_colors: StatefulButtonColors,
     label_color: xilem::Color,
@@ -65,6 +70,7 @@ impl Switch {
         Self {
             label: label.to_pod(),
             checked: false,
+            thumb_position: AnimatedF32::stable(0.0),
             unchecked_colors: unchecked,
             checked_colors: checked,
             label_color: xilem::Color::BLACK,
@@ -81,8 +87,12 @@ impl Switch {
     }
 
     /// Sets the checked state.
+    ///
+    /// The initial state is applied without animation; later changes through
+    /// [`Switch::set_checked`] slide the thumb over 200 milliseconds.
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
+        self.thumb_position = AnimatedF32::stable(if checked { 1.0 } else { 0.0 });
         self
     }
 
@@ -136,11 +146,15 @@ impl Switch {
         self
     }
 
-    /// Sets the checked state at runtime.
+    /// Sets the checked state at runtime, animating the thumb position.
     pub fn set_checked(this: &mut WidgetMut<'_, Self>, checked: bool) {
         if this.widget.checked != checked {
             this.widget.checked = checked;
-            this.ctx.request_render();
+            this.widget
+                .thumb_position
+                .move_to(if checked { 1.0 } else { 0.0 }, THUMB_SLIDE_MILLIS);
+            this.ctx.request_pre_paint();
+            this.ctx.request_anim_frame();
         }
     }
 
@@ -346,6 +360,23 @@ impl Widget for Switch {
         }
     }
 
+    fn on_anim_frame(
+        &mut self,
+        ctx: &mut UpdateCtx<'_>,
+        _props: &mut PropertiesMut<'_>,
+        interval: u64,
+    ) {
+        if self.thumb_position.value() == self.thumb_position.target() {
+            return;
+        }
+        let millis = (interval as f64 * 1e-6) as f32;
+        self.thumb_position.advance(millis);
+        ctx.request_pre_paint();
+        if self.thumb_position.value() != self.thumb_position.target() {
+            ctx.request_anim_frame();
+        }
+    }
+
     fn register_children(&mut self, ctx: &mut RegisterCtx<'_>) {
         ctx.register_child(&mut self.label);
     }
@@ -455,11 +486,9 @@ impl Widget for Switch {
         if colors.foreground.components[3] > 0.0 {
             let thumb_size = self.thumb_size.get();
             let thumb_inset = (track_height - thumb_size) * 0.5;
-            let thumb_x = if self.checked {
-                track_rect.x1 - thumb_inset - thumb_size
-            } else {
-                track_rect.x0 + thumb_inset
-            };
+            let travel = track_width - thumb_size - 2.0 * thumb_inset;
+            let thumb_x =
+                track_rect.x0 + thumb_inset + self.thumb_position.value() as f64 * travel;
             let thumb_y = track_rect.y0 + thumb_inset;
             let thumb = Circle::new(
                 Point::new(thumb_x + thumb_size * 0.5, thumb_y + thumb_size * 0.5),
@@ -587,5 +616,36 @@ mod tests {
 
         harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
         assert!(harness.pop_action_erased().is_none());
+    }
+
+    #[test]
+    fn set_checked_animates_thumb_position() {
+        let mut harness = test_support::harness(switch(false));
+
+        harness.edit_root_widget(|mut widget| Switch::set_checked(&mut widget, true));
+        harness.edit_root_widget(|widget| {
+            assert_eq!(widget.widget.thumb_position.target(), 1.0);
+            assert_eq!(widget.widget.thumb_position.value(), 0.0);
+        });
+
+        harness.advance_time(std::time::Duration::from_millis(100));
+        harness.edit_root_widget(|widget| {
+            let position = widget.widget.thumb_position.value();
+            assert!(position > 0.0 && position < 1.0, "position: {position}");
+        });
+
+        harness.advance_time(std::time::Duration::from_millis(200));
+        harness.edit_root_widget(|widget| {
+            assert_eq!(widget.widget.thumb_position.value(), 1.0);
+        });
+    }
+
+    #[test]
+    fn initial_checked_state_is_not_animated() {
+        let mut harness = test_support::harness(switch(false).checked(true));
+        harness.edit_root_widget(|widget| {
+            assert_eq!(widget.widget.thumb_position.value(), 1.0);
+            assert_eq!(widget.widget.thumb_position.target(), 1.0);
+        });
     }
 }
