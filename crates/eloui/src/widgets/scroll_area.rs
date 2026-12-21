@@ -169,6 +169,19 @@ impl ScrollArea {
         self.scroll_pos
     }
 
+    /// Scrolls the viewport so that `target`, given in the child's
+    /// coordinate space, becomes visible, moving the minimum amount needed.
+    ///
+    /// This is a no-op when the target is already fully visible or when the
+    /// relevant axis is constrained.
+    pub fn scroll_to_show(this: &mut WidgetMut<'_, Self>, target: Rect) {
+        let viewport = this.ctx.content_box().size();
+        this.widget
+            .scroll_to_reveal(viewport, this.widget.content_size, target);
+        this.ctx.request_compose();
+        this.ctx.request_post_paint();
+    }
+
     // --- MARK: METHODS
 
     fn scrollbar_visible(&self, axis: Axis, viewport: Size) -> bool {

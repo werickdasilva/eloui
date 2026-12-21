@@ -1,5 +1,7 @@
 //! Low-level themed selector (dropdown select) widget.
 
+use std::time::{Duration, Instant};
+
 use xilem::masonry::{
     accesskit::{Action as AccessAction, Node, Role},
     core::{
@@ -123,13 +125,14 @@ struct SelectorItem {
     label: WidgetPod<MasonryLabel>,
     colors: SelectorItemColors,
     selected: bool,
+    highlighted: bool,
     height: Length,
     padding_x: Length,
     corner_radius: Length,
 }
 
 impl SelectorItem {
-    fn new(text: ArcStr, selected: bool, style: &SelectorMenuStyle) -> Self {
+    fn new(text: ArcStr, selected: bool, highlighted: bool, style: &SelectorMenuStyle) -> Self {
         let text_style = style.item_text_style;
         let label = MasonryLabel::new(text)
             .with_style(StyleProperty::FontSize(text_style.font_size))
@@ -145,6 +148,7 @@ impl SelectorItem {
             label,
             colors: style.item_colors,
             selected,
+            highlighted,
             height: style.item_height,
             padding_x: style.item_padding_x,
             corner_radius: style.item_corner_radius,
@@ -152,7 +156,7 @@ impl SelectorItem {
     }
 
     fn background(&self, hovered: bool) -> Color {
-        if hovered {
+        if hovered || self.highlighted {
             self.colors.hovered
         } else if self.selected {
             self.colors.selected
@@ -324,6 +328,19 @@ impl SelectorMenu {
     fn with_item(mut self, item: SelectorItem) -> Self {
         self.children.push(WidgetPod::new(item));
         self
+    }
+
+    /// Sets the keyboard-highlighted item, repainting the items whose flag
+    /// changed. `index` is an item index, `None` clears the highlight.
+    fn set_highlight(this: &mut WidgetMut<'_, Self>, index: Option<usize>) {
+        for (i, child) in this.widget.children.iter_mut().enumerate() {
+            let mut item = this.ctx.get_mut(child);
+            let highlighted = Some(i) == index;
+            if item.widget.highlighted != highlighted {
+                item.widget.highlighted = highlighted;
+                item.ctx.request_pre_paint();
+            }
+        }
     }
 }
 
@@ -515,6 +532,16 @@ pub struct Selector {
     anchor_size: Size,
     open_state: SharedOpenState,
     shared_anchor: SharedAnchorGeometry,
+    /// The keyboard-highlighted option index while the menu is open.
+    highlighted: Option<usize>,
+    /// Ids of the widgets inside the overlay subwindow, used to push
+    /// highlight and scroll updates into it.
+    menu_id: Option<WidgetId>,
+    scroll_area_id: Option<WidgetId>,
+    /// Buffer for type-to-select, reset after a pause or when the menu
+    /// closes.
+    typeahead: String,
+    typeahead_at: Option<Instant>,
 }
 
 impl Selector {
@@ -552,6 +579,11 @@ impl Selector {
             anchor_size: Size::ZERO,
             open_state: SharedOpenState::new(),
             shared_anchor: SharedAnchorGeometry::new(Size::ZERO),
+            highlighted: None,
+            menu_id: None,
+            scroll_area_id: None,
+            typeahead: String::new(),
+            typeahead_at: None,
         }
     }
 
@@ -633,6 +665,8 @@ impl Selector {
             this.ctx.remove_subwindow(overlay);
         }
         this.widget.open_state.set(false);
+        this.widget.menu_id = None;
+        this.widget.scroll_area_id = None;
         this.widget.options = options;
         this.widget.selected = selected;
         Self::sync_label_mut(this);
@@ -744,6 +778,8 @@ impl Selector {
                 && let Some(overlay) = this.ctx.get_attached_subwindow::<Overlay>()
             {
                 this.ctx.remove_subwindow(overlay);
+                this.widget.menu_id = None;
+                this.widget.scroll_area_id = None;
             }
         }
     }
@@ -821,6 +857,12 @@ impl Selector {
             return;
         }
 
+        // Opening highlights the selected option (or the first one) and
+        // resets the type-to-select buffer.
+        self.highlighted = Some(self.selected.unwrap_or(0));
+        self.typeahead.clear();
+        self.typeahead_at = None;
+
         // The subwindow is positioned at the field's window-space origin and
         // the Overlay places the menu below it, flipping and clamping inside
         // the window when needed.
@@ -828,6 +870,7 @@ impl Selector {
         self.shared_anchor.set_origin(position);
         if let Some(overlay) = ctx.get_attached_subwindow::<Overlay>() {
             ctx.reposition_subwindow(overlay, position);
+            self.sync_highlight(ctx);
         } else {
             let overlay = self.build_overlay(ctx.widget_id(), position);
             ctx.create_attached_subwindow(SubwindowType::Other, overlay, position);
@@ -854,6 +897,106 @@ impl Selector {
         }
     }
 
+    /// Pushes the current highlight into the menu inside the overlay
+    /// subwindow and scrolls it into view.
+    fn sync_highlight(&self, ctx: &mut EventCtx<'_>) {
+        if let Some(menu_id) = self.menu_id {
+            let index = self.highlighted;
+            ctx.mutate_later(menu_id, move |mut menu| {
+                let mut menu = menu.downcast::<SelectorMenu>();
+                SelectorMenu::set_highlight(&mut menu, index);
+            });
+        }
+        if let (Some(scroll_area_id), Some(index)) = (self.scroll_area_id, self.highlighted) {
+            // Items are stacked at `item_height` intervals below the menu
+            // padding, so the target rect is computed without reaching into
+            // the subwindow.
+            let item_height = self.menu_style.item_height.get();
+            let padding = self.menu_style.padding.get();
+            let top = padding + index as f64 * item_height;
+            let target = Rect::new(0.0, top, 1.0, item_height);
+            ctx.mutate_later(scroll_area_id, move |mut area| {
+                let mut area = area.downcast::<ScrollArea>();
+                ScrollArea::scroll_to_show(&mut area, target);
+            });
+        }
+    }
+
+    /// Moves the highlight by `offset` items, wrapping around the list. With
+    /// no highlight yet, a positive offset selects the first item and a
+    /// negative one the last.
+    fn highlight_offset(&mut self, offset: isize, ctx: &mut EventCtx<'_>) {
+        let len = self.options.len();
+        if len == 0 {
+            return;
+        }
+        let next = match self.highlighted {
+            Some(index) => (index as isize + offset).rem_euclid(len as isize) as usize,
+            None if offset > 0 => 0,
+            None => len - 1,
+        };
+        if self.highlighted != Some(next) {
+            self.highlighted = Some(next);
+            self.sync_highlight(ctx);
+        }
+    }
+
+    /// Highlights the first (`last == false`) or last (`last == true`) item.
+    fn highlight_edge(&mut self, last: bool, ctx: &mut EventCtx<'_>) {
+        let len = self.options.len();
+        if len == 0 {
+            return;
+        }
+        let next = if last { len - 1 } else { 0 };
+        if self.highlighted != Some(next) {
+            self.highlighted = Some(next);
+            self.sync_highlight(ctx);
+        }
+    }
+
+    /// Selects the highlighted option, emitting [`SelectorChanged`] and
+    /// closing the menu. With no highlight it just closes the menu.
+    fn select_highlighted(&mut self, ctx: &mut EventCtx<'_>) {
+        let Some(index) = self.highlighted else {
+            self.close_menu(ctx);
+            return;
+        };
+        ctx.submit_action::<SelectorChanged>(SelectorChanged { index });
+        self.close_menu(ctx);
+    }
+
+    /// Type-to-select: appends `text` to the buffer (reset after a one
+    /// second pause) and highlights the first option starting with it,
+    /// searching from the item after the current highlight and wrapping.
+    fn typeahead_select(&mut self, text: &str, ctx: &mut EventCtx<'_>) {
+        const TIMEOUT: Duration = Duration::from_secs(1);
+        if self
+            .typeahead_at
+            .is_none_or(|at| ctx.now().saturating_duration_since(at) > TIMEOUT)
+        {
+            self.typeahead.clear();
+        }
+        self.typeahead.push_str(text);
+        self.typeahead_at = Some(ctx.now());
+
+        let len = self.options.len();
+        if len == 0 {
+            return;
+        }
+        let needle = self.typeahead.to_lowercase();
+        let start = self.highlighted.map_or(0, |index| (index + 1) % len);
+        for offset in 0..len {
+            let index = (start + offset) % len;
+            if self.options[index].to_lowercase().starts_with(&needle) {
+                if self.highlighted != Some(index) {
+                    self.highlighted = Some(index);
+                    self.sync_highlight(ctx);
+                }
+                return;
+            }
+        }
+    }
+
     /// Builds the [`Overlay`] subwindow hosting the dropdown menu.
     ///
     /// The menu is placed below the field, aligned to its start edge, with
@@ -861,7 +1004,7 @@ impl Selector {
     /// room below and never leaves the window bounds. The subwindow stays
     /// attached while closed (parked offscreen) so the menu keeps its state
     /// between opens.
-    fn build_overlay(&self, creator: WidgetId, anchor_window_origin: Point) -> NewWidget<Overlay> {
+    fn build_overlay(&mut self, creator: WidgetId, anchor_window_origin: Point) -> NewWidget<Overlay> {
         let mut menu = SelectorMenu::new(
             creator,
             self.menu_style.clone(),
@@ -871,21 +1014,30 @@ impl Selector {
             menu = menu.with_item(SelectorItem::new(
                 option.clone(),
                 Some(index) == self.selected,
+                Some(index) == self.highlighted,
                 &self.menu_style,
             ));
         }
-        let menu = NewWidget::new(menu).erased();
+        let menu = NewWidget::new(menu);
+        self.menu_id = Some(menu.id());
+        let menu = menu.erased();
         // Long option lists scroll inside the menu instead of overflowing
         // the window. The scrollbar gutter keeps it from overlapping item
         // text.
         let child = match self.menu_style.max_height {
-            Some(max_height) => ScrollArea::new(menu)
-                .constrain_horizontal(true)
-                .reserve_scrollbar_gutter(true)
-                .max_height(max_height)
-                .prepare()
-                .erased(),
-            None => menu,
+            Some(max_height) => {
+                let area = ScrollArea::new(menu)
+                    .constrain_horizontal(true)
+                    .reserve_scrollbar_gutter(true)
+                    .max_height(max_height);
+                let area = area.prepare();
+                self.scroll_area_id = Some(area.id());
+                area.erased()
+            }
+            None => {
+                self.scroll_area_id = None;
+                menu
+            }
         };
         Overlay::new(child, self.anchor_size)
             .placement(
@@ -947,12 +1099,36 @@ impl Widget for Selector {
         let TextEvent::Keyboard(key_event) = event else {
             return;
         };
-        if key_event.state == KeyState::Up && matches!(key_event.key, Key::Named(NamedKey::Escape))
-        {
+        let is_up = key_event.state == KeyState::Up;
+        let is_down = key_event.state == KeyState::Down;
+
+        if is_up && matches!(key_event.key, Key::Named(NamedKey::Escape)) {
             self.close_menu(ctx);
             return;
         }
-        if key_event.state == KeyState::Up
+
+        let menu_open =
+            self.open_state.get() && ctx.get_attached_subwindow::<Overlay>().is_some();
+
+        if menu_open {
+            match &key_event.key {
+                Key::Named(NamedKey::ArrowDown) if is_down => self.highlight_offset(1, ctx),
+                Key::Named(NamedKey::ArrowUp) if is_down => self.highlight_offset(-1, ctx),
+                Key::Named(NamedKey::Home) if is_down => self.highlight_edge(false, ctx),
+                Key::Named(NamedKey::End) if is_down => self.highlight_edge(true, ctx),
+                Key::Named(NamedKey::Enter) if is_up => self.select_highlighted(ctx),
+                Key::Character(c) if c == " " => {
+                    if is_up {
+                        self.select_highlighted(ctx);
+                    }
+                }
+                Key::Character(c) if is_down => self.typeahead_select(c, ctx),
+                _ => {}
+            }
+            return;
+        }
+
+        if is_up
             && (matches!(&key_event.key, Key::Character(c) if c == " ")
                 || matches!(
                     key_event.key,
@@ -1193,7 +1369,7 @@ impl Widget for Selector {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::Color;
+    use xilem::{Color, masonry::testing::TestHarness};
 
     fn test_colors() -> TextInputStateColors {
         let state = TextInputColors::new(Color::TRANSPARENT, Color::TRANSPARENT);
@@ -1270,6 +1446,78 @@ mod tests {
             Selector::set_disabled(&mut widget, true);
             assert!(!Selector::is_open(&widget));
         });
+    }
+
+    fn open_menu(harness: &mut TestHarness<Selector>) {
+        harness.mouse_click_on(harness.root_tag(), None);
+        harness.edit_root_widget(|widget| assert!(Selector::is_open(&widget)));
+    }
+
+    fn key(harness: &mut TestHarness<Selector>, key: Key, up: bool) {
+        let event = if up {
+            TextEvent::key_up(key)
+        } else {
+            TextEvent::key_down(key)
+        };
+        harness.process_text_event(event);
+    }
+
+    fn selected_index(
+        harness: &mut TestHarness<Selector>,
+    ) -> Option<usize> {
+        harness.pop_action::<SelectorChanged>().map(|(action, _)| action.index)
+    }
+
+    #[test]
+    fn arrow_keys_move_highlight_and_enter_selects() {
+        let mut harness = test_support::harness(test_selector());
+        open_menu(&mut harness);
+
+        // Opens with the first option highlighted (no selection).
+        key(&mut harness, Key::Named(NamedKey::ArrowDown), false);
+        key(&mut harness, Key::Named(NamedKey::ArrowDown), false);
+        harness.edit_root_widget(|widget| assert!(Selector::is_open(&widget)));
+
+        key(&mut harness, Key::Named(NamedKey::Enter), true);
+        assert_eq!(selected_index(&mut harness), Some(2));
+        harness.edit_root_widget(|widget| assert!(!Selector::is_open(&widget)));
+    }
+
+    #[test]
+    fn arrow_up_wraps_to_last_item() {
+        let mut harness = test_support::harness(test_selector());
+        open_menu(&mut harness);
+
+        key(&mut harness, Key::Named(NamedKey::ArrowUp), false);
+        key(&mut harness, Key::Named(NamedKey::Enter), true);
+        assert_eq!(selected_index(&mut harness), Some(2));
+    }
+
+    #[test]
+    fn home_and_end_jump_to_edges() {
+        let mut harness = test_support::harness(test_selector());
+        open_menu(&mut harness);
+
+        key(&mut harness, Key::Named(NamedKey::End), false);
+        key(&mut harness, Key::Named(NamedKey::Enter), true);
+        assert_eq!(selected_index(&mut harness), Some(2));
+
+        open_menu(&mut harness);
+        key(&mut harness, Key::Named(NamedKey::Home), false);
+        key(&mut harness, Key::Named(NamedKey::Enter), true);
+        assert_eq!(selected_index(&mut harness), Some(0));
+    }
+
+    #[test]
+    fn typeahead_selects_first_match_after_highlight() {
+        let mut harness = test_support::harness(test_selector());
+        open_menu(&mut harness);
+
+        // "t" matches "Two" and "Three"; the search starts after the
+        // highlighted first item, so "Two" wins.
+        key(&mut harness, Key::Character("t".into()), false);
+        key(&mut harness, Key::Named(NamedKey::Enter), true);
+        assert_eq!(selected_index(&mut harness), Some(1));
     }
 
     #[test]
