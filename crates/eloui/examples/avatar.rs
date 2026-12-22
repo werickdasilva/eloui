@@ -8,7 +8,7 @@
 
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
 use eloui::view::{
-    AvatarColors, AvatarSize, AvatarStatus, AvatarTheme, avatar, button, text,
+    AvatarColors, AvatarSize, AvatarStatus, AvatarTheme, avatar, avatar_group, button, text,
 };
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
@@ -140,7 +140,25 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         ))
         .cross_axis_alignment(CrossAxisAlignment::Center)
         .gap(Length::px(spacing.sm)),
-        text("Avatars are display-only; groups and actions belong in compositions.")
+        text("Avatar group").variant(TextVariant::TitleMedium),
+        avatar_group((
+            avatar("AL")
+                .size(AvatarSize::Small)
+                .status(Some(AvatarStatus::Online)),
+            avatar("BR")
+                .size(AvatarSize::Small)
+                .status(Some(AvatarStatus::Away)),
+            avatar("CT")
+                .size(AvatarSize::Small)
+                .status(Some(AvatarStatus::Busy)),
+            avatar("DK")
+                .size(AvatarSize::Small)
+                .status(Some(AvatarStatus::Offline)),
+        ))
+        .overlap(Length::px(spacing.xs)),
+        text("Stacked avatars with overlap; later avatars paint on top.")
+            .variant(TextVariant::BodySmall),
+        text("Avatars are display-only; actions belong in compositions.")
             .variant(TextVariant::BodyMedium),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Start)

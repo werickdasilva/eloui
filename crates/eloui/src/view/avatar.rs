@@ -8,12 +8,20 @@ use crate::{
         Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
         ThemeData, resolve_component,
     },
-    widgets::Avatar as LowLevelAvatar,
+    widgets::{Avatar as LowLevelAvatar, AvatarGroup as LowLevelAvatarGroup},
 };
 use xilem::{
     ImageBrush, Pod, ViewCtx,
-    core::{MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker},
-    masonry::{core::ArcStr, layout::Length, parley::LineHeight, widgets::Label as MasonryLabel},
+    core::{
+        AppendVec, ElementSplice, MessageCtx, MessageResult, Mut, Resource, SuperElement, View,
+        ViewElement, ViewId, ViewMarker, ViewPathTracker, ViewSequence,
+    },
+    masonry::{
+        core::{ArcStr, CollectionWidget, Widget, WidgetMut},
+        layout::Length,
+        parley::LineHeight,
+        widgets::Label as MasonryLabel,
+    },
     style::Style,
     view::label,
 };
@@ -446,6 +454,282 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for AvatarVie
     }
 }
 
+/// Creates a row of avatars stacked with overlap, like an avatar group.
+///
+/// `avatars` is any view sequence — a `Vec`, array or tuple of avatar views
+/// (typically built with [`avatar`]). Each avatar after the first overlaps
+/// the previous one by `overlap` pixels; later avatars paint on top of
+/// earlier ones. Use [`AvatarGroupView::overlap`] to tune the overlap.
+pub fn avatar_group<State: 'static, Action: 'static, Seq>(
+    avatars: Seq,
+) -> AvatarGroupView<Seq>
+where
+    Seq: ViewSequence<State, Action, ViewCtx, AvatarGroupElement> + Send + Sync,
+{
+    AvatarGroupView {
+        sequence: avatars,
+        overlap: None,
+    }
+}
+
+/// The [`View`] created by [`avatar_group`].
+#[must_use = "View values do nothing unless provided to Xilem."]
+pub struct AvatarGroupView<Seq> {
+    sequence: Seq,
+    overlap: Option<Length>,
+}
+
+impl<Seq> AvatarGroupView<Seq> {
+    /// Sets how much each avatar overlaps the previous one.
+    ///
+    /// Defaults to the [`AvatarGroup`](crate::widgets::AvatarGroup) widget's
+    /// built-in overlap when unset.
+    pub fn overlap(mut self, overlap: Length) -> Self {
+        self.overlap = Some(overlap);
+        self
+    }
+}
+
+mod hidden {
+    use super::AvatarGroupElement;
+    use xilem::core::AppendVec;
+
+    #[doc(hidden)]
+    #[expect(
+        unnameable_types,
+        reason = "Implementation detail, public because of trait visibility rules"
+    )]
+    pub struct AvatarGroupState<SeqState> {
+        pub(crate) seq_state: SeqState,
+        pub(crate) scratch: AppendVec<AvatarGroupElement>,
+    }
+}
+
+use hidden::AvatarGroupState;
+
+impl<Seq> ViewMarker for AvatarGroupView<Seq> {}
+
+impl<State, Action, Seq> View<State, Action, ViewCtx> for AvatarGroupView<Seq>
+where
+    State: 'static,
+    Action: 'static,
+    Seq: ViewSequence<State, Action, ViewCtx, AvatarGroupElement> + Send + Sync,
+{
+    type Element = Pod<LowLevelAvatarGroup>;
+    type ViewState = AvatarGroupState<Seq::SeqState>;
+
+    fn build(&self, ctx: &mut ViewCtx, app_state: &mut State) -> (Self::Element, Self::ViewState) {
+        let mut elements = AppendVec::default();
+        let seq_state = self.sequence.seq_build(ctx, &mut elements, app_state);
+
+        let mut widget = LowLevelAvatarGroup::new();
+        if let Some(overlap) = self.overlap {
+            widget = widget.overlap(overlap);
+        }
+        for child in elements.drain() {
+            widget = widget.with(child.widget.new_widget);
+        }
+        let pod = ctx.create_pod(widget);
+        (
+            pod,
+            AvatarGroupState {
+                seq_state,
+                scratch: elements,
+            },
+        )
+    }
+
+    fn rebuild(
+        &self,
+        prev: &Self,
+        state: &mut Self::ViewState,
+        ctx: &mut ViewCtx,
+        mut element: Mut<'_, Self::Element>,
+        app_state: &mut State,
+    ) {
+        let AvatarGroupState { seq_state, scratch } = state;
+        if self.overlap != prev.overlap {
+            if let Some(overlap) = self.overlap {
+                LowLevelAvatarGroup::set_overlap(&mut element, overlap);
+            } else {
+                // Restore the widget default when the override is removed.
+                LowLevelAvatarGroup::set_overlap(&mut element, Length::px(8.0));
+            }
+        }
+
+        let mut splice = AvatarGroupSplice::new(element, scratch);
+        self.sequence
+            .seq_rebuild(&prev.sequence, seq_state, ctx, &mut splice, app_state);
+        debug_assert!(scratch.is_empty());
+    }
+
+    fn teardown(
+        &self,
+        state: &mut Self::ViewState,
+        ctx: &mut ViewCtx,
+        element: Mut<'_, Self::Element>,
+    ) {
+        let AvatarGroupState { seq_state, scratch } = state;
+        let mut splice = AvatarGroupSplice::new(element, scratch);
+        self.sequence.seq_teardown(seq_state, ctx, &mut splice);
+        debug_assert!(scratch.is_empty());
+    }
+
+    fn message(
+        &self,
+        state: &mut Self::ViewState,
+        message: &mut MessageCtx,
+        element: Mut<'_, Self::Element>,
+        app_state: &mut State,
+    ) -> MessageResult<Action> {
+        let AvatarGroupState { seq_state, scratch } = state;
+        let mut splice = AvatarGroupSplice::new(element, scratch);
+        let result = self
+            .sequence
+            .seq_message(seq_state, message, &mut splice, app_state);
+        debug_assert!(scratch.is_empty());
+        result
+    }
+}
+
+// --- MARK: AvatarGroupElement
+
+/// A struct implementing [`ViewElement`] for an `AvatarGroup`.
+pub struct AvatarGroupElement {
+    widget: Pod<dyn Widget>,
+}
+
+/// A mutable version of `AvatarGroupElement`.
+pub struct AvatarGroupElementMut<'w> {
+    parent: WidgetMut<'w, LowLevelAvatarGroup>,
+    idx: usize,
+}
+
+impl AvatarGroupElement {
+    fn new(widget: Pod<dyn Widget>) -> Self {
+        Self { widget }
+    }
+}
+
+impl ViewElement for AvatarGroupElement {
+    type Mut<'a> = AvatarGroupElementMut<'a>;
+}
+
+impl SuperElement<Self, ViewCtx> for AvatarGroupElement {
+    fn upcast(_ctx: &mut ViewCtx, child: Self) -> Self {
+        child
+    }
+
+    fn with_downcast_val<R>(
+        mut this: Mut<'_, Self>,
+        f: impl FnOnce(Mut<'_, Self>) -> R,
+    ) -> (Self::Mut<'_>, R) {
+        let r = {
+            let parent = this.parent.reborrow_mut();
+            let reborrow = AvatarGroupElementMut {
+                idx: this.idx,
+                parent,
+            };
+            f(reborrow)
+        };
+        (this, r)
+    }
+}
+
+impl<W: Widget + xilem::masonry::core::FromDynWidget + ?Sized> SuperElement<Pod<W>, ViewCtx>
+    for AvatarGroupElement
+{
+    fn upcast(_: &mut ViewCtx, child: Pod<W>) -> Self {
+        Self::new(child.erased())
+    }
+
+    fn with_downcast_val<R>(
+        mut this: Mut<'_, Self>,
+        f: impl FnOnce(Mut<'_, Pod<W>>) -> R,
+    ) -> (Self::Mut<'_>, R) {
+        let ret = {
+            let mut child = LowLevelAvatarGroup::get_mut(&mut this.parent, this.idx);
+            let downcast = child.downcast();
+            f(downcast)
+        };
+
+        (this, ret)
+    }
+}
+
+// MARK: Splice
+
+/// An implementation of [`ElementSplice`] for `AvatarGroupElement`.
+pub struct AvatarGroupSplice<'w, 's> {
+    idx: usize,
+    element: WidgetMut<'w, LowLevelAvatarGroup>,
+    scratch: &'s mut AppendVec<AvatarGroupElement>,
+}
+
+impl<'w, 's> AvatarGroupSplice<'w, 's> {
+    fn new(
+        element: WidgetMut<'w, LowLevelAvatarGroup>,
+        scratch: &'s mut AppendVec<AvatarGroupElement>,
+    ) -> Self {
+        Self {
+            idx: 0,
+            element,
+            scratch,
+        }
+    }
+}
+
+impl ElementSplice<AvatarGroupElement> for AvatarGroupSplice<'_, '_> {
+    fn with_scratch<R>(&mut self, f: impl FnOnce(&mut AppendVec<AvatarGroupElement>) -> R) -> R {
+        let ret = f(self.scratch);
+        for element in self.scratch.drain() {
+            LowLevelAvatarGroup::insert(&mut self.element, self.idx, element.widget.new_widget, ());
+            self.idx += 1;
+        }
+        ret
+    }
+
+    fn insert(&mut self, element: AvatarGroupElement) {
+        LowLevelAvatarGroup::insert(
+            &mut self.element,
+            self.idx,
+            element.widget.new_widget,
+            (),
+        );
+        self.idx += 1;
+    }
+
+    fn mutate<R>(&mut self, f: impl FnOnce(Mut<'_, AvatarGroupElement>) -> R) -> R {
+        let child = AvatarGroupElementMut {
+            parent: self.element.reborrow_mut(),
+            idx: self.idx,
+        };
+        let ret = f(child);
+        self.idx += 1;
+        ret
+    }
+
+    fn skip(&mut self, n: usize) {
+        self.idx += n;
+    }
+
+    fn index(&self) -> usize {
+        self.idx
+    }
+
+    fn delete<R>(&mut self, f: impl FnOnce(Mut<'_, AvatarGroupElement>) -> R) -> R {
+        let ret = {
+            let child = AvatarGroupElementMut {
+                parent: self.element.reborrow_mut(),
+                idx: self.idx,
+            };
+            f(child)
+        };
+        LowLevelAvatarGroup::remove(&mut self.element, self.idx);
+        ret
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -554,5 +838,15 @@ mod tests {
 
         let cleared: AvatarView<(), ()> = avatar("AB").status(None);
         assert!(cleared.status_color(&theme).is_none());
+    }
+
+    #[test]
+    fn avatar_group_builder_preserves_overlap() {
+        let group = avatar_group::<(), (), _>((avatar("A"), avatar("B")))
+            .overlap(Length::px(12.0));
+        assert_eq!(group.overlap, Some(Length::px(12.0)));
+
+        let default = avatar_group::<(), (), _>((avatar("A"), avatar("B")));
+        assert_eq!(default.overlap, None);
     }
 }

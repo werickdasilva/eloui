@@ -1,5 +1,6 @@
 mod alert_banner;
 mod avatar;
+mod avatar_group;
 mod badge;
 mod button;
 mod checkbox;
@@ -22,6 +23,7 @@ mod tooltip;
 
 pub use alert_banner::{AlertBanner, AlertBannerColors};
 pub use avatar::{Avatar, AvatarColors};
+pub use avatar_group::AvatarGroup;
 pub use badge::{Badge, BadgeColors};
 pub use button::{Button, ButtonIconPosition, ButtonStateColors, StatefulButtonColors};
 pub use checkbox::{Checkbox, CheckboxToggled};

@@ -24,7 +24,7 @@ pub use alert_banner::{
 };
 pub use avatar::{
     AvatarColors, AvatarSize, AvatarSizeStyle, AvatarStatus, AvatarStatusColors, AvatarTheme,
-    AvatarView, avatar,
+    AvatarGroupView, AvatarView, avatar, avatar_group,
 };
 pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge, badge_dot};
 pub use button::{
