@@ -21,7 +21,7 @@ use xilem::masonry::{
         AccessCtx, ArcStr, ChildrenIds, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction,
         PaintCtx, PointerButton, PointerButtonEvent, PointerEvent, PropertiesMut, PropertiesRef,
         PropertySet, RegisterCtx, StyleProperty, SubwindowType, TextEvent, TimerKey, Update,
-        UpdateCtx, Widget, WidgetMut, WidgetPod,
+        UpdateCtx, Widget, WidgetId, WidgetMut, WidgetPod,
         keyboard::{Key, KeyState, NamedKey},
     },
     imaging::Painter,
@@ -112,6 +112,11 @@ enum PanelMode {
 /// While open, pressing outside the panel dismisses it without stealing that
 /// press from the widget under the pointer. Presses on the anchor itself are
 /// handled by the click toggle, so clicking the anchor again closes the panel.
+///
+/// Opening moves keyboard focus into the panel: the first text event after
+/// opening transfers focus to the overlay subwindow (see
+/// [`Overlay::focus_on_open`]), so Escape and Tab work without requiring a
+/// click inside the panel first.
 pub struct Popover {
     content: WidgetPod<dyn Widget>,
     text: ArcStr,
@@ -128,6 +133,8 @@ pub struct Popover {
     open_state: SharedOpenState,
     shared_anchor: SharedAnchorGeometry,
     open_on_attach: bool,
+    overlay_widget_id: Option<WidgetId>,
+    pending_panel_focus: Option<WidgetId>,
 }
 
 /// Widget-local key for the deferred open-on-attach timer.
@@ -160,6 +167,8 @@ impl Popover {
             open_state: SharedOpenState::new(),
             shared_anchor: SharedAnchorGeometry::new(Size::ZERO),
             open_on_attach: false,
+            overlay_widget_id: None,
+            pending_panel_focus: None,
         }
     }
 
@@ -192,6 +201,8 @@ impl Popover {
             open_state: SharedOpenState::new(),
             shared_anchor: SharedAnchorGeometry::new(Size::ZERO),
             open_on_attach: false,
+            overlay_widget_id: None,
+            pending_panel_focus: None,
         }
     }
 
@@ -286,6 +297,7 @@ impl Popover {
             let position = this.ctx.to_window(Point::ZERO);
             this.widget.shared_anchor.set_origin(position);
             this.ctx.reposition_subwindow(subwindow_id, position);
+            this.widget.pending_panel_focus = this.widget.overlay_widget_id;
             this.widget.open_state.set(true);
         } else {
             Self::create_overlay(this);
@@ -297,6 +309,7 @@ impl Popover {
     pub fn close(this: &mut WidgetMut<'_, Self>) {
         this.widget.pressed_inside = false;
         this.widget.open_on_attach = false;
+        this.widget.pending_panel_focus = None;
         this.widget.open_state.set(false);
         if let Some(subwindow_id) = this.ctx.get_attached_subwindow::<Overlay>() {
             this.ctx
@@ -506,6 +519,8 @@ impl Popover {
         let Some(overlay) = this.widget.build_overlay(position) else {
             return false;
         };
+        this.widget.overlay_widget_id = Some(overlay.id());
+        this.widget.pending_panel_focus = this.widget.overlay_widget_id;
         this.ctx
             .create_attached_subwindow(SubwindowType::Other, overlay, position);
         true
@@ -580,6 +595,7 @@ impl Popover {
                 .role(Role::Dialog)
                 .dismiss_on_outside_click(true)
                 .dismiss_on_escape(true)
+                .focus_on_open(true)
                 .persistent_open(self.open_state.clone())
                 .prepare(),
         )
@@ -612,18 +628,28 @@ impl Popover {
         self.shared_anchor.set_origin(position);
         if let Some(subwindow_id) = ctx.get_attached_subwindow::<Overlay>() {
             ctx.reposition_subwindow(subwindow_id, position);
+            self.pending_panel_focus = self.overlay_widget_id;
         } else {
             let Some(overlay) = self.build_overlay(position) else {
                 return;
             };
+            let overlay_id = overlay.id();
             ctx.create_attached_subwindow(SubwindowType::Other, overlay, position);
+            self.overlay_widget_id = Some(overlay_id);
+            self.pending_panel_focus = Some(overlay_id);
         }
+        // The panel subwindow is registered only after this event's rewrite
+        // passes, so it cannot be focused yet. Focus this widget instead: it
+        // is already in the tree, and the first text event flushes
+        // `pending_panel_focus` onto the panel (see `on_text_event`).
+        ctx.request_focus();
         self.open_state.set(true);
         ctx.request_accessibility_update();
     }
 
     fn close_in_event(&mut self, ctx: &mut EventCtx<'_>) {
         self.pressed_inside = false;
+        self.pending_panel_focus = None;
         if !self.open_state.get() {
             return;
         }
@@ -655,10 +681,13 @@ impl Popover {
         self.shared_anchor.set_origin(position);
         if let Some(subwindow_id) = ctx.get_attached_subwindow::<Overlay>() {
             ctx.reposition_subwindow(subwindow_id, position);
+            self.pending_panel_focus = self.overlay_widget_id;
         } else {
             let Some(overlay) = self.build_overlay(position) else {
                 return;
             };
+            self.overlay_widget_id = Some(overlay.id());
+            self.pending_panel_focus = self.overlay_widget_id;
             ctx.create_attached_subwindow(SubwindowType::Other, overlay, position);
         }
         self.open_state.set(true);
@@ -952,6 +981,21 @@ impl Widget for Popover {
         _props: &mut PropertiesMut<'_>,
         event: &TextEvent,
     ) {
+        // The panel subwindow cannot be focused when it is created (it is
+        // registered only after the current event's rewrite passes), so the
+        // first text event after opening moves focus into it. Tab is marked
+        // handled so the default focus traversal does not override the move.
+        if let Some(panel_id) = self.pending_panel_focus.take() {
+            ctx.set_focus(panel_id);
+            if matches!(
+                event,
+                TextEvent::Keyboard(key_event)
+                    if key_event.state == KeyState::Down
+                        && key_event.key == Key::Named(NamedKey::Tab)
+            ) {
+                ctx.set_handled();
+            }
+        }
         match event {
             TextEvent::Keyboard(key_event)
                 if key_event.state == KeyState::Up
@@ -1102,5 +1146,68 @@ mod tests {
         assert_eq!(popover.max_overlay_width, Some(Length::px(260.0)));
         assert_eq!(popover.max_height, Some(Length::px(200.0)));
         assert!(popover.disabled);
+    }
+
+    mod focus {
+        use super::*;
+        use crate::widgets::test_support;
+        use xilem::masonry::core::{PointerButton, TextEvent};
+
+        #[test]
+        fn opening_popover_moves_focus_into_the_panel() {
+            let popover = Popover::new(label("anchor"), "panel body", style());
+            let mut harness = test_support::harness(popover);
+            harness.render();
+
+            let tag = harness.root_tag();
+            harness.mouse_click_on(tag, Some(PointerButton::Primary));
+            harness.render();
+
+            // The panel subwindow is not registered yet during the opening
+            // event, so focus lands on the popover itself first.
+            let focused_id = harness
+                .focused_widget_id()
+                .expect("opening the popover should move focus");
+            assert!(harness
+                .get_widget_with_id(focused_id)
+                .downcast::<Popover>()
+                .is_some());
+
+            // The first text event flushes the pending focus onto the panel.
+            harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::Tab)));
+            harness.render();
+
+            let focused_id = harness
+                .focused_widget_id()
+                .expect("focus should move into the panel");
+            assert!(
+                harness
+                    .get_widget_with_id(focused_id)
+                    .downcast::<Overlay>()
+                    .is_some(),
+                "expected the overlay subwindow root to be focused"
+            );
+        }
+
+        #[test]
+        fn escape_dismisses_popover_while_panel_is_focused() {
+            let popover = Popover::new(label("anchor"), "panel body", style());
+            let mut harness = test_support::harness(popover);
+            harness.render();
+
+            let tag = harness.root_tag();
+            harness.mouse_click_on(tag, Some(PointerButton::Primary));
+            harness.render();
+
+            // First key press moves focus into the panel; Escape then reaches
+            // the overlay and dismisses it without any click inside.
+            harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::Tab)));
+            harness.process_text_event(TextEvent::key_up(Key::Named(NamedKey::Escape)));
+            harness.render();
+
+            harness.edit_root_widget(|widget| {
+                assert!(!Popover::is_open(&widget));
+            });
+        }
     }
 }

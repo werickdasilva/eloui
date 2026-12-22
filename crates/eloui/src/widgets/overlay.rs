@@ -309,6 +309,8 @@ pub struct Overlay {
     child_rect: Rect,
     dismiss_on_outside_click: bool,
     dismiss_on_escape: bool,
+    focus_on_open: bool,
+    focus_pending: bool,
     persistent_open: Option<SharedOpenState>,
     shared_anchor: Option<SharedAnchorGeometry>,
     anchor_window_origin: Option<Point>,
@@ -332,6 +334,8 @@ impl Overlay {
             child_rect: Rect::ZERO,
             dismiss_on_outside_click: false,
             dismiss_on_escape: false,
+            focus_on_open: false,
+            focus_pending: false,
             persistent_open: None,
             shared_anchor: None,
             anchor_window_origin: None,
@@ -391,6 +395,18 @@ impl Overlay {
     /// Sets whether pressing Escape in the overlay dismisses it.
     pub fn dismiss_on_escape(mut self, dismiss: bool) -> Self {
         self.dismiss_on_escape = dismiss;
+        self
+    }
+
+    /// Sets whether the overlay grabs text focus the first time it becomes
+    /// active and receives a pointer event.
+    ///
+    /// This covers openings that cannot request focus directly (for example
+    /// updates driven by [`UpdateCtx`]), where the first pointer interaction
+    /// inside the panel moves keyboard focus to the overlay so Escape and
+    /// Tab work without an extra click.
+    pub fn focus_on_open(mut self, focus: bool) -> Self {
+        self.focus_on_open = focus;
         self
     }
 
@@ -535,10 +551,19 @@ impl Widget for Overlay {
 
     fn on_pointer_event(
         &mut self,
-        _ctx: &mut EventCtx<'_>,
+        ctx: &mut EventCtx<'_>,
         _props: &mut PropertiesMut<'_>,
         _event: &PointerEvent,
     ) {
+        // `focus_on_open` overlays grab text focus once, on the first pointer
+        // event received while active and no descendant holds focus, so
+        // keyboard interaction works without an extra click.
+        if self.focus_pending && self.is_active() {
+            self.focus_pending = false;
+            if !ctx.has_focus_target() {
+                ctx.request_focus();
+            }
+        }
     }
 
     fn on_text_event(
@@ -574,8 +599,11 @@ impl Widget for Overlay {
         &mut self,
         _ctx: &mut UpdateCtx<'_>,
         _props: &mut PropertiesMut<'_>,
-        _event: &Update,
+        event: &Update,
     ) {
+        if matches!(event, Update::WidgetAdded) {
+            self.focus_pending = self.focus_on_open && self.is_active();
+        }
     }
 
     fn measure(
