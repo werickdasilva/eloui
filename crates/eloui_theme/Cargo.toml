@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 description = "Theme foundation for eloui: semantic color tokens, typography, metrics, and reactive theme storage."
+keywords = ["gui", "theme", "xilem", "masonry", "accessibility"]
+categories = ["gui"]
+repository.workspace = true
 
 [dependencies]
 xilem.workspace = true

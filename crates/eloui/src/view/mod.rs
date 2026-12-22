@@ -34,7 +34,9 @@ pub use button::{
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
 pub use icon::{IconView, icon};
-pub use popover::{PopoverPanelBuilder, PopoverTheme, PopoverView, popover, popover_with};
+pub use popover::{
+    PanelControls, PopoverPanelBuilder, PopoverTheme, PopoverView, popover, popover_with,
+};
 pub use progress::{
     ProgressColors, ProgressShape, ProgressTheme, ProgressView, progress, progress_circular,
 };

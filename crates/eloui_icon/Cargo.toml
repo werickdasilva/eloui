@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+description = "Icon source contract for eloui: render tinted SVG icons in Xilem views."
+keywords = ["gui", "icons", "svg", "xilem", "usvg"]
+categories = ["gui"]
+repository.workspace = true
 
 [dependencies]
 usvg = "0.47"

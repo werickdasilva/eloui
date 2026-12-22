@@ -66,7 +66,7 @@ fn byte_of_char(text: &str, char_idx: usize) -> usize {
 
 /// A single-line text input that obscures its contents with bullets.
 ///
-/// This widget emits [`TextAction`]s like Masonry's
+/// This widget emits [`TextAction`](xilem::masonry::widgets::TextAction)s like Masonry's
 /// [`TextArea<true>`](xilem::masonry::widgets::TextArea): `Changed` carries
 /// the real text, `Entered` the real text on Enter, and `Cancelled` on
 /// Escape. It has no child text widget; pointer events are handled
@@ -339,7 +339,7 @@ impl PasswordText {
 
     /// Sets font styling for an active password field.
     ///
-    /// [`StyleProperty::Brush`]: crate::parley::StyleProperty::Brush
+    /// [`StyleProperty::Brush`]: xilem::masonry::parley::StyleProperty::Brush
     #[track_caller]
     pub fn insert_style(
         this: &mut WidgetMut<'_, Self>,
@@ -355,7 +355,7 @@ impl PasswordText {
     /// Styles which are removed return to Parley's default values.
     /// In most cases, these are the defaults for this widget.
     ///
-    /// Of note, behaviour is unspecified for unsetting the [`FontSize`](crate::parley::StyleProperty::FontSize).
+    /// Of note, behaviour is unspecified for unsetting the [`FontSize`](xilem::masonry::parley::StyleProperty::FontSize).
     pub fn retain_styles(this: &mut WidgetMut<'_, Self>, mut f: impl FnMut(&StyleProperty) -> bool) {
         this.widget.editor.edit_styles().retain(&mut f);
         this.widget.display.edit_styles().retain(&mut f);
@@ -371,7 +371,7 @@ impl PasswordText {
     /// the desired property and passing it to [`core::mem::discriminant`].
     /// Getting this discriminant is usually possible in a `const` context.
     ///
-    /// Of note, behaviour is unspecified for unsetting the [`FontSize`](crate::parley::StyleProperty::FontSize).
+    /// Of note, behaviour is unspecified for unsetting the [`FontSize`](xilem::masonry::parley::StyleProperty::FontSize).
     pub fn remove_style(
         this: &mut WidgetMut<'_, Self>,
         property: Discriminant<StyleProperty>,

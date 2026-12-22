@@ -1,1 +1,90 @@
-# elo_ui
+# eloui
+
+A themed UI component library for [Xilem](https://github.com/linebender/xilem)
+applications built on [Masonry](https://github.com/linebender/xilem).
+
+`eloui` provides ready-to-use, accessible views — buttons, inputs, selection
+controls, overlays and feedback widgets — whose colors, typography and metrics
+resolve from a single `ThemeData`, with live theme switching through
+`ThemeStore`.
+
+## Features
+
+- **Themed components** — every widget resolves colors, text styles, spacing
+  and focus rings from `eloui::theme::ThemeData` / `ColorScheme`.
+- **Reactive theming** — `ThemeStore` lets the whole UI switch between light
+  and dark schemes (or custom themes) at runtime.
+- **Accessibility** — widgets expose AccessKit roles, states and actions;
+  keyboard focus, `Escape` dismissal and screen-reader labels are built in.
+- **Overlay primitives** — `Popover`, `Tooltip`, `Selector` menus and custom
+  overlays share a common subwindow-based `Overlay` with flipping, clamping
+  and outside-press dismissal.
+- **Xilem-native views** — components are ordinary `WidgetView`s and compose
+  with `flex_col`, `flex_row`, `sized_box` and friends.
+
+## Quick start
+
+```rust
+use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
+use eloui::view::{button, text};
+use xilem::masonry::layout::Length;
+use xilem::view::{CrossAxisAlignment, flex_col};
+use xilem::{WidgetView, WindowOptions, Xilem};
+
+struct State {
+    theme: ThemeStore,
+}
+
+fn on_press(state: &mut State) {
+    // handle the press
+}
+
+fn app_logic(state: &mut State) -> impl WidgetView<State> + use<> {
+    let content = flex_col((
+        text("Hello, eloui!").variant(TextVariant::HeadlineMedium),
+        text("A themed button below.").color_role(ColorRole::OnSurfaceVariant),
+        button("Press me").primary().on_press(on_press),
+    ))
+    .cross_axis_alignment(CrossAxisAlignment::Start)
+    .gap(Length::px(12.0));
+
+    xilem::core::provides(|state: &mut State| state.theme.clone(), content)
+}
+
+fn main() {
+    let theme = ThemeStore::new(ThemeData::light());
+    let base_color = theme.current().color(ColorRole::Surface);
+    let app = Xilem::new_simple(
+        State { theme },
+        app_logic,
+        WindowOptions::new("eloui demo"),
+    )
+    .with_default_base_color(base_color);
+    // app.run_in(...);
+}
+```
+
+See the [`examples/`](crates/eloui/examples) directory for runnable demos of
+every component (`cargo run -p eloui --example button`, and so on).
+
+## Components
+
+| Category      | Views                                                                            |
+| ------------- | -------------------------------------------------------------------------------- |
+| Actions       | `button`, `icon_button`, `tag`                                                    |
+| Selection     | `checkbox`, `radio`, `radio_group`, `switch`, `selector`                          |
+| Input         | `text_input` (single-line, read-only and password modes)                          |
+| Feedback      | `progress`, `progress_circular`, `spinner`, `alert_banner`, `badge`              |
+| Data display  | `avatar`, `avatar_group`, `divider`, `text`                                       |
+| Overlay       | `popover`, `tooltip`, `scroll_area`, `icon`                                       |
+
+## Workspace crates
+
+- [`eloui_theme`](crates/eloui_theme) — semantic color tokens, typography,
+  metrics and reactive theme storage.
+- [`eloui_icon`](crates/eloui_icon) — the `IconSource` contract implemented by
+  icon-set crates.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

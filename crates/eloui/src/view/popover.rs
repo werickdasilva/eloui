@@ -312,8 +312,8 @@ impl<V, State: 'static, Action: 'static> PopoverView<V, State, Action> {
     ///
     /// `open` is the new state. The callback runs for anchor clicks, outside
     /// presses, Escape, window focus loss, and panel actions that request
-    /// dismissal through [`PanelControls::close`]. It returns the application
-    /// [`Action`], letting the app react — typically by storing the value and
+    /// dismissal through `PanelControls::close`. It returns the application
+    /// `Action`, letting the app react — typically by storing the value and
     /// passing it back through [`open`](Self::open).
     ///
     /// In uncontrolled mode (no [`open`](Self::open)) the panel toggles
@@ -499,7 +499,7 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
     /// Creates a themed low-level button with a press callback.
     ///
     /// The callback runs for primary pointer clicks, keyboard activation and
-    /// accessibility clicks, and returns the application [`Action`]. The
+    /// accessibility clicks, and returns the application `Action`. The
     /// button is styled with the ambient [`ButtonTheme`] and this panel's
     /// resolved focus ring. The panel stays open; use
     /// [`dismiss_button_with`](Self::dismiss_button_with) to close it on
@@ -521,7 +521,7 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
 
     /// Creates a themed button that dismisses the popover panel when pressed.
     ///
-    /// The button produces no application [`Action`]. It activates on primary
+    /// The button produces no application `Action`. It activates on primary
     /// pointer clicks, keyboard activation and accessibility clicks, like
     /// [`button`](Self::button).
     pub fn dismiss_button(
@@ -552,7 +552,7 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
     /// popover panel.
     ///
     /// The callback runs for primary pointer clicks, keyboard activation and
-    /// accessibility clicks, and returns the application [`Action`]. The panel
+    /// accessibility clicks, and returns the application `Action`. The panel
     /// closes only when the button actually activates, not on other pointer
     /// buttons.
     pub fn dismiss_button_with<F>(

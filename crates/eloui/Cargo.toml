@@ -4,6 +4,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+description = "A themed, accessible UI component library for Xilem applications."
+readme = "../../README.md"
+keywords = ["gui", "ui", "xilem", "masonry", "accessibility"]
+categories = ["gui"]
+repository.workspace = true
 
 [dependencies]
 xilem.workspace = true

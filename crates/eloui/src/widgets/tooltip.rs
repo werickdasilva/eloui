@@ -67,7 +67,7 @@ pub struct TooltipBubbleStyle {
 /// through the same delay, and Escape dismisses a visible bubble. The bubble
 /// stays hidden after a press until the pointer leaves and re-enters.
 ///
-/// The bubble tracks its anchor through a [`SharedAnchorGeometry`]: the
+/// The bubble tracks its anchor through a `SharedAnchorGeometry`: the
 /// overlay recomputes window-aware flipping, clamping and anchor exclusion
 /// against the anchor's latest geometry, and the subwindow is repositioned
 /// when the tooltip is laid out at a new window position.
