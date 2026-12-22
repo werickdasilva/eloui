@@ -9,7 +9,7 @@ use crate::{
         Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
         ThemeData, resolve_component,
     },
-    view::scroll_area,
+    view::{ButtonSize, icon_button, scroll_area},
     widgets::AlertBanner as LowLevelAlertBanner,
 };
 use xilem::{
@@ -177,12 +177,16 @@ impl ComponentTheme for AlertBannerTheme {
     }
 }
 
+type DismissCallback<State, Action> = Arc<dyn Fn(&mut State) -> Action + Send + Sync>;
+
 /// Creates a themed alert banner with a title and optional message/icon.
 ///
 /// The default variant is [`AlertBannerVariant::Default`]. Use
 /// [`AlertBannerView::variant`] for semantic colors,
 /// [`AlertBannerView::message`] for supporting text,
 /// [`AlertBannerView::icon`] for a leading icon view,
+/// [`AlertBannerView::action`] for a trailing action view,
+/// [`AlertBannerView::on_dismiss`] for a close button,
 /// [`AlertBannerView::max_width`] to cap the banner width, and
 /// [`AlertBannerView::theme`] to override the ambient banner theme.
 pub fn alert_banner<State: 'static, Action: 'static>(
@@ -193,6 +197,9 @@ pub fn alert_banner<State: 'static, Action: 'static>(
         title: title.into(),
         message: ArcStr::default(),
         icon: None,
+        action: None,
+        on_dismiss: None,
+        dismiss_button: None,
         max_width: None,
         theme: None,
         phantom: PhantomData,
@@ -206,6 +213,9 @@ pub struct AlertBannerView<State: 'static, Action: 'static> {
     title: ArcStr,
     message: ArcStr,
     icon: Option<Arc<AnyWidgetView<State, Action>>>,
+    action: Option<Arc<AnyWidgetView<State, Action>>>,
+    on_dismiss: Option<DismissCallback<State, Action>>,
+    dismiss_button: Option<Arc<AnyWidgetView<State, Action>>>,
     max_width: Option<Length>,
     theme: Option<AlertBannerTheme>,
     phantom: PhantomData<fn() -> (State, Action)>,
@@ -233,6 +243,43 @@ impl<State: 'static, Action: 'static> AlertBannerView<State, Action> {
         self
     }
 
+    /// Sets a trailing action view, shown after the text and before the
+    /// dismiss button when both are present.
+    ///
+    /// Any view works here — typically a [`button`](crate::view::button) or
+    /// [`icon_button`](crate::view::icon_button). The view keeps its own
+    /// styling and handles its own actions.
+    pub fn action(mut self, action: impl WidgetView<State, Action>) -> Self {
+        self.action = Some(Arc::from(action.boxed()));
+        self
+    }
+
+    /// Sets the callback invoked when the banner's close button is activated.
+    ///
+    /// This shows a default small ghost "×" button at the trailing edge.
+    /// Use [`AlertBannerView::dismiss_button`] to replace it with a custom
+    /// view; the custom view is then responsible for producing the dismiss
+    /// action itself.
+    pub fn on_dismiss(
+        mut self,
+        on_dismiss: impl Fn(&mut State) -> Action + Send + Sync + 'static,
+    ) -> Self {
+        self.on_dismiss = Some(Arc::new(on_dismiss));
+        self
+    }
+
+    /// Sets a custom dismiss button view, replacing the default "×" button.
+    ///
+    /// The view is shown whenever it is set, even without
+    /// [`AlertBannerView::on_dismiss`]; it takes precedence over the default
+    /// button and should produce the dismiss action through its own press
+    /// handling. When both are set, this view wins and `on_dismiss` is not
+    /// wired to it.
+    pub fn dismiss_button(mut self, view: impl WidgetView<State, Action>) -> Self {
+        self.dismiss_button = Some(Arc::from(view.boxed()));
+        self
+    }
+
     /// Sets the maximum outer width of the banner.
     ///
     /// The banner shrinks to fit smaller content but never exceeds this width;
@@ -254,6 +301,31 @@ impl<State: 'static, Action: 'static> AlertBannerView<State, Action> {
 
     fn resolve_theme(&self, ctx: &mut ViewCtx) -> AlertBannerTheme {
         resolve_component(ctx, self.theme.as_ref())
+    }
+
+    /// The dismiss button shown at the trailing edge, if any.
+    ///
+    /// A custom [`AlertBannerView::dismiss_button`] wins as-is; otherwise a
+    /// default "×" ghost button is built and wired to `on_dismiss`.
+    fn dismiss_child(&self, theme: &AlertBannerTheme) -> Option<AnyFlexChild<State, Action>> {
+        if let Some(custom) = &self.dismiss_button {
+            return Some(custom.clone().into_any_flex());
+        }
+        let on_dismiss = self.on_dismiss.as_ref()?;
+        let colors = self.variant.colors(theme);
+        let button = icon_button(styled_label(
+            "×".into(),
+            theme.description_style,
+            colors.description,
+        ))
+        .accessibility_label("Dismiss")
+        .size(ButtonSize::Small)
+        .ghost()
+        .on_press({
+            let on_dismiss = on_dismiss.clone();
+            move |state| on_dismiss(state)
+        });
+        Some(button.into_any_flex())
     }
 
     fn content_view(
@@ -283,7 +355,7 @@ impl<State: 'static, Action: 'static> AlertBannerView<State, Action> {
             texts.push(description);
         }
 
-        let mut children: Vec<AnyFlexChild<State, Action>> = Vec::with_capacity(2);
+        let mut children: Vec<AnyFlexChild<State, Action>> = Vec::with_capacity(4);
         if let Some(icon) = &self.icon {
             children.push(icon.clone().into_any_flex());
         }
@@ -294,6 +366,12 @@ impl<State: 'static, Action: 'static> AlertBannerView<State, Action> {
                 .flex(1.0)
                 .into_any_flex(),
         );
+        if let Some(action) = &self.action {
+            children.push(action.clone().into_any_flex());
+        }
+        if let Some(dismiss) = self.dismiss_child(theme) {
+            children.push(dismiss);
+        }
 
         flex_row(children)
             .cross_axis_alignment(CrossAxisAlignment::Start)
@@ -475,7 +553,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use crate::{theme::ColorRole, view::button};
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {
@@ -583,5 +661,42 @@ mod tests {
         assert_eq!(unconstrained.max_width, Some(Length::px(320.0)));
         let unlimited: AlertBannerView<(), ()> = alert_banner("Title").max_width(None);
         assert_eq!(unlimited.max_width, None);
+    }
+
+    #[test]
+    fn dismiss_and_action_builders_preserve_values() {
+        let plain: AlertBannerView<(), ()> = alert_banner("Title");
+        assert!(plain.action.is_none());
+        assert!(plain.on_dismiss.is_none());
+        assert!(plain.dismiss_button.is_none());
+
+        let view: AlertBannerView<(), ()> = alert_banner("Title")
+            .action(button("Retry"))
+            .on_dismiss(|_| ())
+            .dismiss_button(button("Close"));
+        assert!(view.action.is_some());
+        assert!(view.on_dismiss.is_some());
+        assert!(view.dismiss_button.is_some());
+    }
+
+    #[test]
+    fn dismiss_child_prefers_custom_button_then_on_dismiss() {
+        let theme = AlertBannerTheme::default();
+
+        let plain: AlertBannerView<(), ()> = alert_banner("Title");
+        assert!(plain.dismiss_child(&theme).is_none());
+
+        let with_callback: AlertBannerView<(), ()> =
+            alert_banner("Title").on_dismiss(|_| ());
+        assert!(with_callback.dismiss_child(&theme).is_some());
+
+        let with_custom: AlertBannerView<(), ()> =
+            alert_banner("Title").dismiss_button(button("×"));
+        assert!(with_custom.dismiss_child(&theme).is_some());
+
+        let both: AlertBannerView<(), ()> = alert_banner("Title")
+            .on_dismiss(|_| ())
+            .dismiss_button(button("×"));
+        assert!(both.dismiss_child(&theme).is_some());
     }
 }

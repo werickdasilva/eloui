@@ -8,13 +8,14 @@
 
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
 use eloui::view::{
-    AlertBannerColors, AlertBannerTheme, AlertBannerVariant, alert_banner, button, text,
+    AlertBannerColors, AlertBannerTheme, AlertBannerVariant, ButtonSize, alert_banner, button,
+    text,
 };
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::masonry::properties::Padding;
 use xilem::style::Style;
-use xilem::view::{CrossAxisAlignment, flex_col, portal};
+use xilem::view::{AnyFlexChild, CrossAxisAlignment, FlexExt, flex_col, portal};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
 
@@ -27,6 +28,8 @@ const LONG_MESSAGE: &str = "Lorem ipsum dolor sit amet, consectetur adipiscing e
 
 struct AppState {
     theme: ThemeStore,
+    show_notice: bool,
+    notice_updated: bool,
 }
 
 fn toggle_theme(state: &mut AppState) {
@@ -59,6 +62,39 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
     custom_theme.corner_radius = Length::px(radius.xl);
     custom_theme.padding = Padding::from_vh(Length::px(spacing.lg), Length::px(spacing.xl));
     custom_theme.title_style = theme.text_style(TextVariant::TitleMedium);
+
+    let mut notice_children: Vec<AnyFlexChild<AppState>> = Vec::new();
+    if state.show_notice {
+        notice_children.push(
+            alert_banner("Update available")
+                .message("Version 2.0 is ready to install.")
+                .variant(AlertBannerVariant::Info)
+                .icon(
+                    text("i")
+                        .variant(TextVariant::LabelLarge)
+                        .color_role(ColorRole::Primary),
+                )
+                .action(
+                    button("Update")
+                        .size(ButtonSize::Small)
+                        .primary()
+                        .on_press(|state: &mut AppState| {
+                            state.notice_updated = true;
+                            state.show_notice = false;
+                        }),
+                )
+                .on_dismiss(|state: &mut AppState| state.show_notice = false)
+                .into_any_flex(),
+        );
+    }
+    if state.notice_updated {
+        notice_children.push(
+            text("Update installed.")
+                .variant(TextVariant::BodyMedium)
+                .into_any_flex(),
+        );
+    }
+    let notice_section = flex_col(notice_children);
 
     let content = flex_col((
         text("eloui AlertBanner")
@@ -128,10 +164,15 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
                     .variant(TextVariant::LabelLarge)
                     .color_role(ColorRole::Warning),
             ),
-        text("Per-instance theme").variant(TextVariant::TitleMedium),
-        alert_banner("Custom themed banner")
-            .message("This instance overrides the ambient banner theme.")
-            .theme(custom_theme),
+        flex_col((
+            text("Dismissible").variant(TextVariant::TitleMedium),
+            notice_section,
+            text("Per-instance theme").variant(TextVariant::TitleMedium),
+            alert_banner("Custom themed banner")
+                .message("This instance overrides the ambient banner theme.")
+                .theme(custom_theme),
+        ))
+        .cross_axis_alignment(CrossAxisAlignment::Stretch),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Stretch)
     .gap(Length::px(spacing.md))
@@ -149,7 +190,11 @@ fn main() -> Result<(), EventLoopError> {
     let base_color = theme.current().color(ColorRole::Surface);
 
     let app = Xilem::new_simple(
-        AppState { theme },
+        AppState {
+            theme,
+            show_notice: true,
+            notice_updated: false,
+        },
         app_logic,
         WindowOptions::new("eloui alert banner example")
             .with_initial_inner_size(LogicalSize::new(760.0, 860.0)),
