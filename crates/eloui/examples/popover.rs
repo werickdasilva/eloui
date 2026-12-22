@@ -159,21 +159,33 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
                 .erased()
         })
         .placement(OverlayPlacement::bottom()),
-        text("Controlled open state").variant(TextVariant::TitleMedium),
+        text("Sticky panel").variant(TextVariant::TitleMedium),
         popover(
-            button("Toggle controlled popover").secondary(),
-            "This popover's open state lives in the app state. Anchor clicks, \
-             outside presses, Escape and focus loss all report back through \
-             on_toggle, and the panel is forced to match `open` on every \
-             rebuild.",
+            button("Requires explicit dismiss").secondary(),
+            "Outside clicks do not close this panel. Click the anchor again or \
+             press Escape to dismiss it.",
         )
-        .title("Controlled")
+        .title("Sticky")
         .placement(OverlayPlacement::bottom())
-        .open(state.menu_open)
-        .on_toggle(|state: &mut AppState, open: bool| {
-            state.menu_open = open;
-        }),
-        text(state.status).variant(TextVariant::BodyMedium),
+        .close_on_outside_click(false),
+        flex_col((
+            text("Controlled open state").variant(TextVariant::TitleMedium),
+            popover(
+                button("Toggle controlled popover").secondary(),
+                "This popover's open state lives in the app state. Anchor clicks, \
+                 outside presses, Escape and focus loss all report back through \
+                 on_toggle, and the panel is forced to match `open` on every \
+                 rebuild.",
+            )
+            .title("Controlled")
+            .placement(OverlayPlacement::bottom())
+            .open(state.menu_open)
+            .on_toggle(|state: &mut AppState, open: bool| {
+                state.menu_open = open;
+            }),
+            text(state.status).variant(TextVariant::BodyMedium),
+        ))
+        .gap(Length::px(spacing.md)),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Center)
     .gap(Length::px(spacing.md))

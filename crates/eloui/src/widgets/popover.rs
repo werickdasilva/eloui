@@ -76,6 +76,12 @@ pub struct PopoverOptions {
     pub max_overlay_width: Option<Length>,
     /// Maximum height of the panel's scrollable content area.
     pub max_height: Option<Length>,
+    /// Whether a pointer press outside the panel dismisses it.
+    ///
+    /// When `false`, only the anchor toggle, Escape and window focus loss
+    /// close the panel, which is useful for panels that require an explicit
+    /// confirmation.
+    pub close_on_outside_click: bool,
 }
 
 /// How a [`Popover`] builds the widget tree hosted by its floating panel.
@@ -126,6 +132,7 @@ pub struct Popover {
     gap: Length,
     max_overlay_width: Option<Length>,
     max_height: Option<Length>,
+    close_on_outside_click: bool,
     disabled: bool,
     anchor_size: Size,
     pressed_inside: bool,
@@ -160,6 +167,7 @@ impl Popover {
             gap: Length::ZERO,
             max_overlay_width: None,
             max_height: None,
+            close_on_outside_click: true,
             disabled: false,
             anchor_size: Size::ZERO,
             pressed_inside: false,
@@ -192,6 +200,7 @@ impl Popover {
             gap: Length::ZERO,
             max_overlay_width: None,
             max_height: None,
+            close_on_outside_click: true,
             disabled: false,
             anchor_size: Size::ZERO,
             pressed_inside: false,
@@ -241,6 +250,16 @@ impl Popover {
     /// on top of this limit.
     pub fn max_height(mut self, max_height: impl Into<Option<Length>>) -> Self {
         self.max_height = max_height.into();
+        self
+    }
+
+    /// Sets whether a pointer press outside the panel dismisses it.
+    ///
+    /// Defaults to `true`. Pass `false` for panels that require an explicit
+    /// dismissal — the anchor toggle, Escape and window focus loss still
+    /// close the panel.
+    pub fn close_on_outside_click(mut self, close: bool) -> Self {
+        self.close_on_outside_click = close;
         self
     }
 
@@ -343,6 +362,7 @@ impl Popover {
             gap: this.widget.gap,
             max_overlay_width: this.widget.max_overlay_width,
             max_height: this.widget.max_height,
+            close_on_outside_click: this.widget.close_on_outside_click,
         };
         Self::sync_custom_panel(this, panel, panel_style, options);
     }
@@ -462,7 +482,8 @@ impl Popover {
             || this.widget.placement != options.placement
             || this.widget.gap != options.gap
             || this.widget.max_overlay_width != options.max_overlay_width
-            || this.widget.max_height != options.max_height;
+            || this.widget.max_height != options.max_height
+            || this.widget.close_on_outside_click != options.close_on_outside_click;
         if !changed {
             return;
         }
@@ -474,6 +495,7 @@ impl Popover {
         this.widget.gap = options.gap;
         this.widget.max_overlay_width = options.max_overlay_width;
         this.widget.max_height = options.max_height;
+        this.widget.close_on_outside_click = options.close_on_outside_click;
         Self::refresh_visible_overlay(this);
     }
 
@@ -493,6 +515,7 @@ impl Popover {
         this.widget.gap = options.gap;
         this.widget.max_overlay_width = options.max_overlay_width;
         this.widget.max_height = options.max_height;
+        this.widget.close_on_outside_click = options.close_on_outside_click;
         this.widget.panel_mode = PanelMode::Custom {
             pending: Some(Box::new(panel)),
         };
@@ -593,7 +616,7 @@ impl Popover {
                 .anchor_window_origin(anchor_window_origin)
                 .shared_anchor(self.shared_anchor.clone())
                 .role(Role::Dialog)
-                .dismiss_on_outside_click(true)
+                .dismiss_on_outside_click(self.close_on_outside_click)
                 .dismiss_on_escape(true)
                 .focus_on_open(true)
                 .persistent_open(self.open_state.clone())
@@ -1146,6 +1169,15 @@ mod tests {
         assert_eq!(popover.max_overlay_width, Some(Length::px(260.0)));
         assert_eq!(popover.max_height, Some(Length::px(200.0)));
         assert!(popover.disabled);
+        assert!(popover.close_on_outside_click);
+    }
+
+    #[test]
+    fn close_on_outside_click_builder_updates_option() {
+        let popover = Popover::new(label("anchor"), "panel body", style())
+            .close_on_outside_click(false);
+
+        assert!(!popover.close_on_outside_click);
     }
 
     mod focus {
@@ -1208,6 +1240,75 @@ mod tests {
             harness.edit_root_widget(|widget| {
                 assert!(!Popover::is_open(&widget));
             });
+        }
+    }
+
+    mod outside_click {
+        use super::*;
+        use crate::widgets::test_support;
+        use xilem::masonry::{
+            core::PointerButton,
+            testing::TestHarness,
+            widgets::Flex,
+        };
+
+        /// Wraps the popover in a row with a spacer so it does not fill the
+        /// window: as root it would cover the whole canvas and every click
+        /// would toggle it instead of counting as an outside click.
+        fn harness_with_popover(popover: Popover) -> (TestHarness<Flex>, WidgetId) {
+            let popover = popover.prepare();
+            let popover_id = popover.id();
+            let root = Flex::row()
+                .with_fixed(popover.erased())
+                .with_spacer(1.0);
+            (test_support::harness(root), popover_id)
+        }
+
+        fn click_at(harness: &mut TestHarness<Flex>, point: Point) {
+            harness.mouse_move(point);
+            harness.mouse_button_press(Some(PointerButton::Primary));
+            harness.mouse_button_release(Some(PointerButton::Primary));
+            harness.render();
+        }
+
+        fn click_widget_center(harness: &mut TestHarness<Flex>, id: WidgetId) {
+            let widget = harness.get_widget_with_id(id);
+            let center = widget.ctx().window_transform() * widget.ctx().border_box().center();
+            click_at(harness, center);
+        }
+
+        fn is_open(harness: &mut TestHarness<Flex>, id: WidgetId) -> bool {
+            harness.edit_widget_with_id(id, |mut widget| {
+                Popover::is_open(&widget.downcast::<Popover>())
+            })
+        }
+
+        #[test]
+        fn outside_click_dismisses_popover_by_default() {
+            let popover = Popover::new(label("anchor"), "panel body", style());
+            let (mut harness, popover_id) = harness_with_popover(popover);
+            harness.render();
+
+            click_widget_center(&mut harness, popover_id);
+            assert!(is_open(&mut harness, popover_id));
+
+            // A press well outside the anchor and panel should dismiss.
+            click_at(&mut harness, Point::new(350.0, 350.0));
+            assert!(!is_open(&mut harness, popover_id));
+        }
+
+        #[test]
+        fn outside_click_keeps_popover_open_when_disabled() {
+            let popover = Popover::new(label("anchor"), "panel body", style())
+                .close_on_outside_click(false);
+            let (mut harness, popover_id) = harness_with_popover(popover);
+            harness.render();
+
+            click_widget_center(&mut harness, popover_id);
+            assert!(is_open(&mut harness, popover_id));
+
+            click_at(&mut harness, Point::new(350.0, 350.0));
+            assert!(is_open(&mut harness, popover_id));
         }
     }
 }

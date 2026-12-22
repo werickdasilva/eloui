@@ -183,6 +183,7 @@ where
         open: None,
         on_toggle: None,
         disabled: false,
+        close_on_outside_click: true,
         phantom: PhantomData,
     }
     .check_impl_widget_view()
@@ -237,6 +238,7 @@ where
         open: None,
         on_toggle: None,
         disabled: false,
+        close_on_outside_click: true,
         phantom: PhantomData,
     }
     .check_impl_widget_view()
@@ -254,6 +256,7 @@ pub struct PopoverView<V, State: 'static, Action: 'static> {
     open: Option<bool>,
     on_toggle: Option<ToggleHandler<State, Action>>,
     disabled: bool,
+    close_on_outside_click: bool,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
 
@@ -334,16 +337,31 @@ impl<V, State: 'static, Action: 'static> PopoverView<V, State, Action> {
         self
     }
 
+    /// Sets whether a pointer press outside the panel dismisses it.
+    ///
+    /// Defaults to `true`. Pass `false` for panels that require an explicit
+    /// dismissal — the anchor toggle, Escape and window focus loss still
+    /// close the panel.
+    pub fn close_on_outside_click(mut self, close: bool) -> Self {
+        self.close_on_outside_click = close;
+        self
+    }
+
     fn resolve_theme(&self, ctx: &mut ViewCtx) -> PopoverTheme {
         resolve_component(ctx, self.theme.as_ref())
     }
 
-    fn popover_options(theme: &PopoverTheme, placement: OverlayPlacement) -> PopoverOptions {
+    fn popover_options(
+        theme: &PopoverTheme,
+        placement: OverlayPlacement,
+        close_on_outside_click: bool,
+    ) -> PopoverOptions {
         PopoverOptions {
             placement,
             gap: theme.gap,
             max_overlay_width: theme.max_width,
             max_height: theme.max_height,
+            close_on_outside_click,
         }
     }
 }
@@ -734,6 +752,7 @@ where
             .gap(theme.gap)
             .max_overlay_width(theme.max_width)
             .max_height(theme.max_height)
+            .close_on_outside_click(self.close_on_outside_click)
             .disabled(self.disabled)
             .on_open_change(on_open_change)
             .open_on_attach(open_on_attach);
@@ -749,6 +768,7 @@ where
             .gap(theme.gap)
             .max_overlay_width(theme.max_width)
             .max_height(theme.max_height)
+            .close_on_outside_click(self.close_on_outside_click)
             .disabled(self.disabled)
             .on_open_change(on_open_change)
             .open_on_attach(open_on_attach);
@@ -778,7 +798,10 @@ where
     ) {
         let theme = self.resolve_theme(ctx);
         if let Some(builder) = &self.custom_panel {
-            if theme != view_state.theme || self.placement != view_state.placement {
+            if theme != view_state.theme
+                || self.placement != view_state.placement
+                || self.close_on_outside_click != prev.close_on_outside_click
+            {
                 let slot_base = view_state.next_slot_base;
                 view_state.next_slot_base =
                     view_state.next_slot_base.saturating_add(PANEL_SLOT_STRIDE);
@@ -787,7 +810,11 @@ where
                     &mut element,
                     panel,
                     PopoverPanelStyle::from(&theme),
-                    Self::popover_options(&theme, self.placement),
+                    Self::popover_options(
+                        &theme,
+                        self.placement,
+                        self.close_on_outside_click,
+                    ),
                 );
                 view_state.slot_base = slot_base;
                 view_state.handlers = handlers;
@@ -798,7 +825,7 @@ where
                 self.text.clone(),
                 self.title.clone(),
                 PopoverPanelStyle::from(&theme),
-                Self::popover_options(&theme, self.placement),
+                Self::popover_options(&theme, self.placement, self.close_on_outside_click),
             );
         }
 
@@ -1066,12 +1093,14 @@ mod tests {
             .title("Panel title")
             .placement(placement)
             .theme(theme.clone())
-            .disabled(true);
+            .disabled(true)
+            .close_on_outside_click(false);
         assert_eq!(view.placement, placement);
         assert_eq!(view.theme, Some(theme.clone()));
         assert_eq!(&*view.text, "Panel body");
         assert_eq!(&*view.title, "Panel title");
         assert!(view.disabled);
+        assert!(!view.close_on_outside_click);
 
         let default_view: PopoverView<_, (), ()> =
             popover(button("Open").secondary(), "Default body");
@@ -1079,5 +1108,6 @@ mod tests {
         assert_eq!(default_view.theme, None);
         assert!(default_view.title.is_empty());
         assert!(!default_view.disabled);
+        assert!(default_view.close_on_outside_click);
     }
 }
