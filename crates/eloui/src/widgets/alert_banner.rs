@@ -256,7 +256,7 @@ impl Widget for AlertBanner {
     }
 
     fn accessibility_role(&self) -> Role {
-        Role::GenericContainer
+        Role::Status
     }
 
     fn accessibility(

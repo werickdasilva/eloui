@@ -155,6 +155,7 @@ impl Switch {
                 .move_to(if checked { 1.0 } else { 0.0 }, THUMB_SLIDE_MILLIS);
             this.ctx.request_pre_paint();
             this.ctx.request_anim_frame();
+            this.ctx.request_accessibility_update();
         }
     }
 
@@ -604,6 +605,26 @@ mod tests {
             harness.pop_action::<SwitchToggled>().map(|(action, _)| action),
             Some(SwitchToggled(true))
         );
+    }
+
+    #[test]
+    fn toggled_state_is_exposed_in_access_tree() {
+        let mut harness = test_support::harness(switch(false));
+
+        harness.edit_root_widget(|mut widget| Switch::set_checked(&mut widget, true));
+        harness.redraw();
+        let tag = harness.root_tag();
+        let node = harness
+            .access_node(tag)
+            .expect("switch should have an access node");
+        assert_eq!(node.toggled(), Some(Toggled::True));
+
+        harness.edit_root_widget(|mut widget| Switch::set_checked(&mut widget, false));
+        harness.redraw();
+        let node = harness
+            .access_node(tag)
+            .expect("switch should have an access node");
+        assert_eq!(node.toggled(), Some(Toggled::False));
     }
 
     #[test]

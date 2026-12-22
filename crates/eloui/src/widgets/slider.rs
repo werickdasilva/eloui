@@ -229,6 +229,7 @@ impl Slider {
         if (new_value - this.widget.value).abs() > f64::EPSILON {
             this.widget.value = new_value;
             this.ctx.request_pre_paint();
+            this.ctx.request_accessibility_update();
         }
     }
 
@@ -241,6 +242,7 @@ impl Slider {
             this.widget.max = max;
             this.widget.value = snap_value(this.widget.value, min, max, this.widget.step);
             this.ctx.request_pre_paint();
+            this.ctx.request_accessibility_update();
         }
     }
 
@@ -252,6 +254,7 @@ impl Slider {
             this.widget.value =
                 snap_value(this.widget.value, this.widget.min, this.widget.max, step);
             this.ctx.request_pre_paint();
+            this.ctx.request_accessibility_update();
         }
     }
 
@@ -954,6 +957,34 @@ mod tests {
             Slider::set_show_ticks(&mut widget, true);
         });
         harness.edit_root_widget(|widget| assert!(widget.widget.show_ticks));
+    }
+
+    #[test]
+    fn value_is_exposed_in_access_tree() {
+        let mut harness = test_support::harness(
+            Slider::new(
+                test_support::label("Value"),
+                0.0,
+                100.0,
+                50.0,
+                test_support::slider_colors(),
+            )
+            .has_label(false),
+        );
+        harness.redraw();
+
+        let tag = harness.root_tag();
+        let node = harness
+            .access_node(tag)
+            .expect("slider should have an access node");
+        assert_eq!(node.numeric_value(), Some(50.0));
+
+        harness.edit_root_widget(|mut widget| Slider::set_value(&mut widget, 80.0));
+        harness.redraw();
+        let node = harness
+            .access_node(tag)
+            .expect("slider should have an access node");
+        assert_eq!(node.numeric_value(), Some(80.0));
     }
 
     mod interaction {

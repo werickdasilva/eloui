@@ -290,6 +290,9 @@ impl Widget for SelectorItem {
         node: &mut Node,
     ) {
         node.add_action(AccessAction::Click);
+        if self.selected {
+            node.set_selected(true);
+        }
     }
 
     fn children_ids(&self) -> ChildrenIds {
@@ -876,6 +879,7 @@ impl Selector {
             ctx.create_attached_subwindow(SubwindowType::Other, overlay, position);
         }
         self.open_state.set(true);
+        ctx.request_accessibility_update();
     }
 
     fn close_menu(&mut self, ctx: &mut EventCtx<'_>) {
@@ -886,6 +890,7 @@ impl Selector {
         if let Some(overlay) = ctx.get_attached_subwindow::<Overlay>() {
             ctx.reposition_subwindow(overlay, HIDDEN_OVERLAY_POSITION);
         }
+        ctx.request_accessibility_update();
     }
 
     /// Closes the menu from a [`WidgetMut`], e.g. when an item is picked or
@@ -895,6 +900,7 @@ impl Selector {
         if let Some(overlay) = this.ctx.get_attached_subwindow::<Overlay>() {
             this.ctx.reposition_subwindow(overlay, HIDDEN_OVERLAY_POSITION);
         }
+        this.ctx.request_accessibility_update();
     }
 
     /// Pushes the current highlight into the menu inside the overlay
@@ -1341,6 +1347,7 @@ impl Widget for Selector {
         } else if let Some(placeholder) = &self.placeholder_text {
             node.set_value(placeholder.to_string());
         }
+        node.set_expanded(self.open_state.get());
         if self.disabled {
             node.set_disabled();
         } else {
@@ -1406,6 +1413,32 @@ mod tests {
         // Reopening reuses the parked subwindow.
         harness.mouse_click_on(harness.root_tag(), None);
         harness.edit_root_widget(|widget| assert!(Selector::is_open(&widget)));
+    }
+
+    #[test]
+    fn expanded_state_reflects_menu_visibility() {
+        let mut harness = test_support::harness(test_selector());
+        let tag = harness.root_tag();
+
+        harness.redraw();
+        let node = harness
+            .access_node(tag)
+            .expect("selector should have an access node");
+        assert_eq!(node.data().is_expanded(), Some(false));
+
+        harness.mouse_click_on(tag, None);
+        harness.redraw();
+        let node = harness
+            .access_node(tag)
+            .expect("selector should have an access node");
+        assert_eq!(node.data().is_expanded(), Some(true));
+
+        harness.mouse_click_on(tag, None);
+        harness.redraw();
+        let node = harness
+            .access_node(tag)
+            .expect("selector should have an access node");
+        assert_eq!(node.data().is_expanded(), Some(false));
     }
 
     #[test]

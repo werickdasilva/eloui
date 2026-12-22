@@ -1089,8 +1089,9 @@ impl Widget for Popover {
         &mut self,
         _ctx: &mut AccessCtx<'_>,
         _props: &PropertiesRef<'_>,
-        _node: &mut Node,
+        node: &mut Node,
     ) {
+        node.set_expanded(self.open_state.get());
     }
 
     fn children_ids(&self) -> ChildrenIds {

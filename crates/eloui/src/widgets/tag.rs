@@ -181,6 +181,7 @@ impl Tag {
         Self::sync_content_color(this);
         this.ctx.request_pre_paint();
         this.ctx.request_cursor_icon_change();
+        this.ctx.request_accessibility_update();
     }
 
     /// Updates the layout metrics at runtime.
@@ -564,11 +565,15 @@ impl Widget for Tag {
 
     fn accessibility(
         &mut self,
-        _ctx: &mut AccessCtx<'_>,
+        ctx: &mut AccessCtx<'_>,
         _props: &PropertiesRef<'_>,
         node: &mut Node,
     ) {
-        node.add_action(AccessAction::Click);
+        if self.disabled || ctx.is_disabled() {
+            node.set_disabled();
+        } else {
+            node.add_action(AccessAction::Click);
+        }
     }
 
     fn children_ids(&self) -> ChildrenIds {
@@ -718,6 +723,18 @@ mod tests {
                 harness.pop_action::<TagAction>().map(|(action, _)| action),
                 Some(TagAction::Click)
             );
+        }
+
+        #[test]
+        fn disabled_tag_is_disabled_in_access_tree() {
+            let mut harness = test_support::harness(tag(true, Length::ZERO));
+            harness.redraw();
+            let tag = harness.root_tag();
+
+            let node = harness
+                .access_node(tag)
+                .expect("tag should have an access node");
+            assert!(node.is_disabled());
         }
 
         #[test]

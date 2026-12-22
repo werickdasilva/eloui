@@ -278,6 +278,7 @@ impl Button {
         Self::sync_spinner(this);
         this.ctx.request_pre_paint();
         this.ctx.request_cursor_icon_change();
+        this.ctx.request_accessibility_update();
     }
 
     /// Updates the loading state at runtime.
@@ -679,11 +680,15 @@ impl Widget for Button {
 
     fn accessibility(
         &mut self,
-        _ctx: &mut AccessCtx<'_>,
+        ctx: &mut AccessCtx<'_>,
         _props: &PropertiesRef<'_>,
         node: &mut Node,
     ) {
-        node.add_action(AccessAction::Click);
+        if self.disabled || ctx.is_disabled() {
+            node.set_disabled();
+        } else {
+            node.add_action(AccessAction::Click);
+        }
         if let Some(label) = &self.accessibility_label {
             node.set_label(label.to_string());
         }
@@ -865,6 +870,18 @@ mod tests {
                 .access_node(tag)
                 .expect("button should have an access node");
             assert_eq!(node.label().as_deref(), Some("Save document"));
+        }
+
+        #[test]
+        fn disabled_button_is_disabled_in_access_tree() {
+            let mut harness = test_support::harness(button(true));
+            harness.redraw();
+            let tag = harness.root_tag();
+
+            let node = harness
+                .access_node(tag)
+                .expect("button should have an access node");
+            assert!(node.is_disabled());
         }
 
         #[test]
