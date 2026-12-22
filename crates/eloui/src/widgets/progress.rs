@@ -5,12 +5,14 @@ use std::time::Duration;
 use xilem::masonry::{
     accesskit::{Node, Role},
     core::{
-        AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NoAction, PaintCtx, PropertiesMut,
-        PropertiesRef, RegisterCtx, Update, UpdateCtx, Widget, WidgetMut,
+        AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
+        PropertiesMut, PropertiesRef, RegisterCtx, Update, UpdateCtx, Widget, WidgetMut, WidgetPod,
     },
     imaging::Painter,
     kurbo::{Arc, Axis, Cap, Point, Rect, Size, Stroke, Vec2},
-    layout::{LenReq, Length},
+    layout::{LayoutSize, LenReq, Length, SizeDef},
+    properties::ContentColor,
+    widgets::Label as MasonryLabel,
 };
 
 use crate::{theme::Color, widgets::spinner::advance_phase};
@@ -49,12 +51,20 @@ impl ProgressColors {
 /// In [`indeterminate`](Self::indeterminate) mode it instead animates an
 /// indeterminate indicator and ignores `value`.
 pub struct Progress {
+    label: WidgetPod<dyn Widget>,
     shape: ProgressShape,
     value: f64,
     indeterminate: bool,
     indeterminate_duration: Duration,
     phase: f64,
     colors: ProgressColors,
+    label_color: xilem::Color,
+    label_disabled_color: xilem::Color,
+    has_label: bool,
+    label_gap: Length,
+    /// Width of the bar area assigned by the last layout; only used by the
+    /// linear shape when `has_label` is set.
+    track_width: f64,
     track_height: Length,
     stroke_width: Length,
     diameter: Length,
@@ -67,12 +77,21 @@ impl Progress {
     /// filled indicator colors.
     pub fn new(shape: ProgressShape, value: f64, colors: ProgressColors) -> Self {
         Self {
+            label: MasonryLabel::new("")
+                .prepare()
+                .erased()
+                .to_pod(),
             shape,
             value: value.clamp(0.0, 1.0),
             indeterminate: false,
             indeterminate_duration: Duration::from_millis(1600),
             phase: 0.0,
             colors,
+            label_color: xilem::Color::BLACK,
+            label_disabled_color: xilem::Color::BLACK,
+            has_label: false,
+            label_gap: Length::px(8.0),
+            track_width: 0.0,
             track_height: Length::px(6.0),
             stroke_width: Length::px(4.0),
             diameter: Length::px(48.0),
@@ -127,6 +146,35 @@ impl Progress {
     /// A zero duration stops the animation at its current phase.
     pub fn indeterminate_duration(mut self, duration: Duration) -> Self {
         self.indeterminate_duration = duration;
+        self
+    }
+
+    /// Sets whether the label child contributes to layout and spacing.
+    ///
+    /// Linear bars place the label to the right of the track; circular rings
+    /// center it inside the ring. An empty label takes no space either way.
+    pub fn has_label(mut self, has_label: bool) -> Self {
+        self.has_label = has_label;
+        self
+    }
+
+    /// Sets the gap between the indicator and the label.
+    pub fn label_gap(mut self, gap: Length) -> Self {
+        self.label_gap = gap;
+        self
+    }
+
+    /// Sets the label text colors for the normal and disabled states.
+    pub fn label_colors(mut self, color: xilem::Color, disabled_color: xilem::Color) -> Self {
+        self.label_color = color;
+        self.label_disabled_color = disabled_color;
+        self
+    }
+
+    /// Replaces the label child widget (usually a styled
+    /// [`Label`](xilem::masonry::widgets::Label)).
+    pub fn label_widget(mut self, label: NewWidget<dyn Widget>) -> Self {
+        self.label = label.to_pod();
         self
     }
 
@@ -200,12 +248,73 @@ impl Progress {
             }
         }
     }
+
+    /// Updates whether the label child contributes to layout.
+    pub fn set_has_label(this: &mut WidgetMut<'_, Self>, has_label: bool) {
+        if this.widget.has_label != has_label {
+            this.widget.has_label = has_label;
+            this.ctx.request_layout();
+            this.ctx.request_paint_only();
+        }
+    }
+
+    /// Updates the gap between the indicator and the label.
+    pub fn set_label_gap(this: &mut WidgetMut<'_, Self>, gap: Length) {
+        if this.widget.label_gap != gap {
+            this.widget.label_gap = gap;
+            this.ctx.request_layout();
+        }
+    }
+
+    /// Updates the label colors at runtime.
+    pub fn set_label_colors(
+        this: &mut WidgetMut<'_, Self>,
+        color: xilem::Color,
+        disabled_color: xilem::Color,
+    ) {
+        if this.widget.label_color != color || this.widget.label_disabled_color != disabled_color
+        {
+            this.widget.label_color = color;
+            this.widget.label_disabled_color = disabled_color;
+            Self::sync_label_color_mut(this);
+        }
+    }
+
+    /// Returns a mutable reference to the label child.
+    pub fn label_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, dyn Widget> {
+        this.ctx.get_mut(&mut this.widget.label)
+    }
+
+    fn label_color(&self, is_disabled: bool) -> xilem::Color {
+        if is_disabled {
+            self.label_disabled_color
+        } else {
+            self.label_color
+        }
+    }
+
+    fn sync_label_color(&mut self, ctx: &mut UpdateCtx<'_>) {
+        let color = self.label_color(ctx.is_disabled());
+        ctx.mutate_child_later(&mut self.label, move |mut label| {
+            label.insert_prop(ContentColor::new(color));
+        });
+    }
+
+    fn sync_label_color_mut(this: &mut WidgetMut<'_, Self>) {
+        let color = this.widget.label_color(this.ctx.is_disabled());
+        this.ctx
+            .mutate_child_later(&mut this.widget.label, move |mut label| {
+                label.insert_prop(ContentColor::new(color));
+            });
+    }
 }
 
 impl Widget for Progress {
     type Action = NoAction;
 
-    fn register_children(&mut self, _ctx: &mut RegisterCtx<'_>) {}
+    fn register_children(&mut self, ctx: &mut RegisterCtx<'_>) {
+        ctx.register_child(&mut self.label);
+    }
 
     fn update(
         &mut self,
@@ -213,11 +322,18 @@ impl Widget for Progress {
         _props: &mut PropertiesMut<'_>,
         event: &Update,
     ) {
-        if matches!(event, Update::WidgetAdded)
-            && self.indeterminate
-            && !self.indeterminate_duration.is_zero()
-        {
-            ctx.request_anim_frame();
+        match event {
+            Update::WidgetAdded => {
+                self.sync_label_color(ctx);
+                if self.indeterminate && !self.indeterminate_duration.is_zero() {
+                    ctx.request_anim_frame();
+                }
+            }
+            Update::DisabledChanged(_) => {
+                self.sync_label_color(ctx);
+                ctx.request_paint_only();
+            }
+            _ => {}
         }
     }
 
@@ -237,25 +353,108 @@ impl Widget for Progress {
 
     fn measure(
         &mut self,
-        _ctx: &mut MeasureCtx<'_>,
+        ctx: &mut MeasureCtx<'_>,
         _props: &PropertiesRef<'_>,
         axis: Axis,
         len_req: LenReq,
-        _cross_length: Option<Length>,
+        cross_length: Option<Length>,
     ) -> Length {
         match (self.shape, axis) {
             // Fill the offered horizontal space, like a flexible bar in a
             // stretched row, with a sensible fallback for unconstrained rows.
-            (ProgressShape::Linear, Axis::Horizontal) => match len_req {
-                LenReq::FitContent(space) => space,
-                LenReq::MinContent | LenReq::MaxContent => Length::px(120.0),
-            },
-            (ProgressShape::Linear, Axis::Vertical) => self.track_height,
+            // With a label the bar keeps the remaining space after the
+            // label's natural width and the gap.
+            (ProgressShape::Linear, Axis::Horizontal) => {
+                if !self.has_label {
+                    return match len_req {
+                        LenReq::FitContent(space) => space,
+                        LenReq::MinContent | LenReq::MaxContent => Length::px(120.0),
+                    };
+                }
+                let context_size = LayoutSize::maybe(axis.cross(), cross_length);
+                let label_len = ctx.compute_length(
+                    &mut self.label,
+                    len_req.into(),
+                    context_size,
+                    axis,
+                    cross_length,
+                );
+                let extra = if label_len.get() > 0.0 {
+                    self.label_gap
+                } else {
+                    Length::ZERO
+                };
+                let bar = match len_req {
+                    LenReq::FitContent(space) => {
+                        (space.get() - label_len.get() - extra.get()).max(0.0)
+                    }
+                    LenReq::MinContent | LenReq::MaxContent => 120.0,
+                };
+                Length::px(label_len.get() + extra.get() + bar)
+            }
+            (ProgressShape::Linear, Axis::Vertical) => {
+                if !self.has_label {
+                    return self.track_height;
+                }
+                let context_size = LayoutSize::maybe(axis.cross(), cross_length);
+                let label_len = ctx.compute_length(
+                    &mut self.label,
+                    len_req.into(),
+                    context_size,
+                    axis,
+                    cross_length,
+                );
+                self.track_height.max(label_len)
+            }
+            // The circular label is centered inside the ring and does not
+            // affect the measured size.
             (ProgressShape::Circular, _) => self.diameter,
         }
     }
 
-    fn layout(&mut self, _ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, _size: Size) {}
+    fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
+        self.track_width = size.width;
+
+        // Every registered child must be laid out; a disabled label gets a
+        // zero-size space so it collapses to nothing.
+        let label_space = if self.has_label {
+            match self.shape {
+                // The label takes its natural width at the right edge; the
+                // bar keeps the remaining space.
+                ProgressShape::Linear => Size::new(
+                    (size.width - self.label_gap.get()).max(0.0),
+                    size.height,
+                ),
+                // The label is centered inside the ring, overlaying its
+                // hollow center without consuming layout space.
+                ProgressShape::Circular => size,
+            }
+        } else {
+            Size::ZERO
+        };
+        let label_size =
+            ctx.compute_size(&mut self.label, SizeDef::fit(label_space), label_space.into());
+        ctx.run_layout(&mut self.label, label_size);
+
+        match self.shape {
+            ProgressShape::Linear => {
+                if self.has_label && label_size.width > 0.0 {
+                    let extra = self.label_gap.get();
+                    self.track_width = (size.width - label_size.width - extra).max(0.0);
+                    let label_x = self.track_width + extra;
+                    let label_y = ((size.height - label_size.height) * 0.5).max(0.0);
+                    ctx.place_child(&mut self.label, Point::new(label_x, label_y));
+                } else {
+                    ctx.place_child(&mut self.label, Point::ZERO);
+                }
+            }
+            ProgressShape::Circular => {
+                let x = ((size.width - label_size.width) * 0.5).max(0.0);
+                let y = ((size.height - label_size.height) * 0.5).max(0.0);
+                ctx.place_child(&mut self.label, Point::new(x, y));
+            }
+        }
+    }
 
     fn paint(
         &mut self,
@@ -287,7 +486,7 @@ impl Widget for Progress {
     }
 
     fn children_ids(&self) -> ChildrenIds {
-        ChildrenIds::new()
+        ChildrenIds::from_slice(&[self.label.id()])
     }
 }
 
@@ -295,7 +494,15 @@ impl Progress {
     /// Paints the linear bar: a full-width rounded track plus the filled
     /// portion up to `value`.
     fn paint_linear(&self, ctx: &PaintCtx<'_>, painter: &mut Painter<'_>) {
-        let rect = ctx.border_box();
+        let border = ctx.border_box();
+        // With a label the bar only spans the area assigned by layout; the
+        // label child paints the remaining space.
+        let bar_width = if self.has_label {
+            self.track_width.min(border.width())
+        } else {
+            border.width()
+        };
+        let rect = Rect::new(border.x0, border.y0, border.x0 + bar_width, border.y1);
         let height = self.track_height.get().min(rect.height());
         if height <= 0.0 || rect.width() <= 0.0 {
             return;
@@ -508,6 +715,20 @@ mod tests {
         widget.animate_ms(500);
         widget.edit_root_widget(|progress| {
             assert_eq!(progress.widget.phase, 0.0);
+        });
+    }
+
+    #[test]
+    fn has_label_and_gap_update_at_runtime() {
+        let mut widget = harness(Progress::linear(0.5, colors()));
+        widget.edit_root_widget(|mut progress| {
+            assert!(!progress.widget.has_label);
+            Progress::set_has_label(&mut progress, true);
+            Progress::set_label_gap(&mut progress, Length::px(12.0));
+        });
+        widget.edit_root_widget(|progress| {
+            assert!(progress.widget.has_label);
+            assert_eq!(progress.widget.label_gap, Length::px(12.0));
         });
     }
 }

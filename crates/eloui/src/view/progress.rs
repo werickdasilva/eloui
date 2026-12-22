@@ -5,13 +5,22 @@ use std::marker::PhantomData;
 use super::color::mix;
 pub use crate::widgets::{ProgressColors, ProgressShape};
 use crate::{
-    theme::{ColorScheme, ComponentTheme, Spacing, ThemeData, resolve_component},
+    theme::{
+        ColorScheme, ComponentTheme, Spacing, TextStyle, TextTheme, TextVariant, ThemeData,
+        resolve_component,
+    },
     widgets::Progress as LowLevelProgress,
 };
 use xilem::{
     Pod, ViewCtx,
-    core::{MessageCtx, MessageResult, Mut, Resource, View, ViewMarker},
-    masonry::layout::Length,
+    core::{
+        MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker,
+    },
+    masonry::{
+        core::ArcStr, layout::Length, parley::LineHeight, widgets::Label as MasonryLabel,
+    },
+    style::Style,
+    view::label,
 };
 
 /// The theme of [`ProgressView`]s.
@@ -32,6 +41,12 @@ pub struct ProgressTheme {
     pub stroke_width: Length,
     /// Outer diameter of a circular progress ring.
     pub diameter: Length,
+    /// Typography of the percentage label.
+    pub label_style: TextStyle,
+    /// Label color while disabled.
+    pub label_disabled_color: crate::theme::Color,
+    /// Gap between the indicator and the label.
+    pub label_gap: Length,
 }
 
 impl ProgressTheme {
@@ -50,6 +65,9 @@ impl ProgressTheme {
             track_height: Length::px(spacing.xs * 1.5),
             stroke_width: Length::px(spacing.xs),
             diameter: Length::px(spacing.xxxl),
+            label_style: TextTheme::from_color_scheme(scheme).style(TextVariant::LabelMedium),
+            label_disabled_color: scheme.on_surface_variant,
+            label_gap: Length::px(spacing.sm),
         }
     }
 
@@ -60,6 +78,8 @@ impl ProgressTheme {
         progress.track_height = Length::px(spacing.xs * 1.5);
         progress.stroke_width = Length::px(spacing.xs);
         progress.diameter = Length::px(spacing.xxxl);
+        progress.label_style = data.text_style(TextVariant::LabelMedium);
+        progress.label_gap = Length::px(spacing.sm);
         progress
     }
 }
@@ -109,6 +129,7 @@ pub struct ProgressView<State: 'static, Action: 'static> {
     shape: ProgressShape,
     value: f64,
     indeterminate: bool,
+    show_percentage: bool,
     disabled: bool,
     track_height: Option<Length>,
     stroke_width: Option<Length>,
@@ -123,6 +144,7 @@ impl<State: 'static, Action: 'static> ProgressView<State, Action> {
             shape,
             value,
             indeterminate: false,
+            show_percentage: false,
             disabled: false,
             track_height: None,
             stroke_width: None,
@@ -160,6 +182,17 @@ impl<State: 'static, Action: 'static> ProgressView<State, Action> {
         self
     }
 
+    /// Enables or disables the percentage label.
+    ///
+    /// While enabled the current value is shown as `"NN%"`: to the right of a
+    /// linear bar, or centered inside a circular ring. The label is hidden
+    /// while [`ProgressView::indeterminate`] is enabled, since the progress
+    /// is unknown.
+    pub fn show_percentage(mut self, show_percentage: bool) -> Self {
+        self.show_percentage = show_percentage;
+        self
+    }
+
     /// Uses muted disabled colors for the indicator.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
@@ -194,7 +227,36 @@ impl<State: 'static, Action: 'static> ProgressView<State, Action> {
             self.diameter.unwrap_or(theme.diameter),
         )
     }
+
+    /// The percentage text shown next to the indicator, or empty when the
+    /// label is disabled or the progress is indeterminate.
+    fn label_text(&self) -> ArcStr {
+        if !self.show_percentage || self.indeterminate {
+            return ArcStr::default();
+        }
+        format!("{:.0}%", self.value.clamp(0.0, 1.0) * 100.0).into()
+    }
+
+    fn styled_label(
+        &self,
+        theme: &ProgressTheme,
+    ) -> impl View<State, Action, ViewCtx, ViewState = (), Element = Pod<MasonryLabel>> {
+        let color = if self.disabled {
+            theme.label_disabled_color
+        } else {
+            theme.label_style.color
+        };
+        label(self.label_text())
+            .text_size(theme.label_style.font_size)
+            .weight(theme.label_style.font_weight)
+            .line_height(LineHeight::Absolute(theme.label_style.line_height))
+            .letter_spacing(theme.label_style.letter_spacing)
+            .color(color)
+    }
 }
+
+/// Use a distinctive number here to catch message-routing bugs.
+const LABEL_VIEW_ID: ViewId = ViewId::new(0x9e2b_51c7);
 
 /// The resolved state retained by a [`ProgressView`] between rebuilds.
 pub struct ProgressViewState {
@@ -207,16 +269,23 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ProgressV
     type Element = Pod<LowLevelProgress>;
     type ViewState = ProgressViewState;
 
-    fn build(&self, ctx: &mut ViewCtx, _app_state: &mut State) -> (Self::Element, Self::ViewState) {
+    fn build(&self, ctx: &mut ViewCtx, app_state: &mut State) -> (Self::Element, Self::ViewState) {
         let theme = self.resolve_theme(ctx);
         let colors = self.colors(&theme);
         let (track_height, stroke_width, diameter) = self.metrics(&theme);
+        let (label_element, ()) = ctx.with_id(LABEL_VIEW_ID, |ctx| {
+            self.styled_label(&theme).build(ctx, app_state)
+        });
 
         let widget = LowLevelProgress::new(self.shape, self.value, colors)
             .track_height(track_height)
             .stroke_width(stroke_width)
             .diameter(diameter)
-            .indeterminate(self.indeterminate);
+            .indeterminate(self.indeterminate)
+            .has_label(!self.label_text().is_empty())
+            .label_gap(theme.label_gap)
+            .label_colors(theme.label_style.color, theme.label_disabled_color)
+            .label_widget(label_element.new_widget.erased());
 
         (ctx.create_pod(widget), ProgressViewState { theme })
     }
@@ -227,14 +296,26 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ProgressV
         view_state: &mut Self::ViewState,
         ctx: &mut ViewCtx,
         mut element: Mut<'_, Self::Element>,
-        _app_state: &mut State,
+        app_state: &mut State,
     ) {
         let theme = self.resolve_theme(ctx);
         let previous_theme = view_state.theme.clone();
+        let theme_changed = theme != previous_theme;
 
         let colors = self.colors(&theme);
         if colors != prev.colors(&previous_theme) {
             LowLevelProgress::set_colors(&mut element, colors);
+        }
+        if theme_changed {
+            LowLevelProgress::set_label_colors(
+                &mut element,
+                theme.label_style.color,
+                theme.label_disabled_color,
+            );
+            LowLevelProgress::set_label_gap(&mut element, theme.label_gap);
+        }
+        if !self.label_text().is_empty() != !prev.label_text().is_empty() {
+            LowLevelProgress::set_has_label(&mut element, !self.label_text().is_empty());
         }
         if self.value != prev.value {
             LowLevelProgress::set_value(&mut element, self.value);
@@ -255,25 +336,59 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ProgressV
             LowLevelProgress::set_diameter(&mut element, metrics.2);
         }
 
+        let label_view = self.styled_label(&theme);
+        let prev_label_view = prev.styled_label(&previous_theme);
+        let mut label_state = ();
+        ctx.with_id(LABEL_VIEW_ID, |ctx| {
+            label_view.rebuild(
+                &prev_label_view,
+                &mut label_state,
+                ctx,
+                LowLevelProgress::label_mut(&mut element).downcast(),
+                app_state,
+            );
+        });
+
         view_state.theme = theme;
     }
 
     fn teardown(
         &self,
-        _view_state: &mut Self::ViewState,
-        _ctx: &mut ViewCtx,
-        _element: Mut<'_, Self::Element>,
+        view_state: &mut Self::ViewState,
+        ctx: &mut ViewCtx,
+        mut element: Mut<'_, Self::Element>,
     ) {
+        let label_view = self.styled_label(&view_state.theme);
+        let mut label_state = ();
+        ctx.with_id(LABEL_VIEW_ID, |ctx| {
+            label_view.teardown(
+                &mut label_state,
+                ctx,
+                LowLevelProgress::label_mut(&mut element).downcast(),
+            );
+        });
     }
 
     fn message(
         &self,
-        _view_state: &mut Self::ViewState,
-        _message: &mut MessageCtx,
-        _element: Mut<'_, Self::Element>,
-        _app_state: &mut State,
+        view_state: &mut Self::ViewState,
+        message: &mut MessageCtx,
+        mut element: Mut<'_, Self::Element>,
+        app_state: &mut State,
     ) -> MessageResult<Action> {
-        MessageResult::Nop
+        match message.take_first() {
+            Some(LABEL_VIEW_ID) => {
+                let label_view = self.styled_label(&view_state.theme);
+                let mut label_state = ();
+                label_view.message(
+                    &mut label_state,
+                    message,
+                    LowLevelProgress::label_mut(&mut element).downcast(),
+                    app_state,
+                )
+            }
+            Some(_) | None => MessageResult::Nop,
+        }
     }
 }
 
@@ -358,5 +473,26 @@ mod tests {
         let view: ProgressView<(), ()> = progress_circular(0.5).indeterminate(true);
         assert!(view.indeterminate);
         assert_eq!(view.shape, ProgressShape::Circular);
+    }
+
+    #[test]
+    fn show_percentage_builder_and_label_text() {
+        let view: ProgressView<(), ()> = progress(0.65);
+        assert!(!view.show_percentage);
+        assert!(view.label_text().is_empty());
+
+        let view: ProgressView<(), ()> = progress(0.65).show_percentage(true);
+        assert!(view.show_percentage);
+        assert_eq!(&*view.label_text(), "65%");
+
+        // Values are clamped before formatting.
+        let view: ProgressView<(), ()> = progress(1.4).show_percentage(true);
+        assert_eq!(&*view.label_text(), "100%");
+
+        // Indeterminate progress hides the percentage.
+        let view: ProgressView<(), ()> = progress_circular(0.5)
+            .show_percentage(true)
+            .indeterminate(true);
+        assert!(view.label_text().is_empty());
     }
 }

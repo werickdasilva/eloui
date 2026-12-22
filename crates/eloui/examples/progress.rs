@@ -72,15 +72,18 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         .cross_axis_alignment(CrossAxisAlignment::Center)
         .gap(Length::px(spacing.sm)),
         text(format!("Download: {:.0}%", state.download * 100.0)).variant(TextVariant::TitleMedium),
-        progress(state.download),
+        progress(state.download).show_percentage(true),
         text(format!("Upload: {:.0}%", state.upload * 100.0)).variant(TextVariant::TitleMedium),
-        progress(state.upload).track_height(Length::px(spacing.xs)),
+        progress(state.upload)
+            .track_height(Length::px(spacing.xs))
+            .show_percentage(true),
         text("Circular rings").variant(TextVariant::TitleMedium),
         flex_row((
-            progress_circular(state.download),
+            progress_circular(state.download).show_percentage(true),
             progress_circular(state.upload)
                 .diameter(Length::px(spacing.xxxl + spacing.sm))
-                .stroke_width(Length::px(spacing.xs * 1.5)),
+                .stroke_width(Length::px(spacing.xs * 1.5))
+                .show_percentage(true),
             progress_circular(0.25)
                 .diameter(Length::px(spacing.xxl))
                 .stroke_width(Length::px(spacing.xs)),
