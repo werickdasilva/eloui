@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use super::{Overlay, OverlayPlacement};
+use super::{Overlay, OverlayPlacement, overlay::SharedAnchorGeometry};
 use crate::theme::{Color, TextStyle};
 use xilem::masonry::{
     accesskit::{Node, Role},
@@ -66,6 +66,11 @@ pub struct TooltipBubbleStyle {
 /// the bubble. Keyboard focus on the anchor or a descendant shows the bubble
 /// through the same delay, and Escape dismisses a visible bubble. The bubble
 /// stays hidden after a press until the pointer leaves and re-enters.
+///
+/// The bubble tracks its anchor through a [`SharedAnchorGeometry`]: the
+/// overlay recomputes window-aware flipping, clamping and anchor exclusion
+/// against the anchor's latest geometry, and the subwindow is repositioned
+/// when the tooltip is laid out at a new window position.
 pub struct Tooltip {
     content: WidgetPod<dyn Widget>,
     text: ArcStr,
@@ -76,6 +81,10 @@ pub struct Tooltip {
     max_overlay_width: Option<Length>,
     disabled: bool,
     anchor_size: Size,
+    shared_anchor: SharedAnchorGeometry,
+    /// Window position where the bubble subwindow was last placed, used to
+    /// detect anchor moves that require a `reposition_subwindow`.
+    subwindow_origin: Option<Point>,
     hovered: bool,
     focused: bool,
     dismissed: bool,
@@ -101,6 +110,8 @@ impl Tooltip {
             max_overlay_width: None,
             disabled: false,
             anchor_size: Size::ZERO,
+            shared_anchor: SharedAnchorGeometry::new(Size::ZERO),
+            subwindow_origin: None,
             hovered: false,
             focused: false,
             dismissed: false,
@@ -285,6 +296,7 @@ impl Tooltip {
             .placement(self.placement)
             .gap(self.gap)
             .max_overlay_width(self.max_overlay_width)
+            .shared_anchor(self.shared_anchor.clone())
             .role(Role::Tooltip)
             .prepare()
     }
@@ -298,6 +310,8 @@ impl Tooltip {
         this.ctx.remove_subwindow(old_id);
         let overlay = this.widget.build_overlay();
         let position = this.ctx.to_window(Point::ZERO);
+        this.widget.shared_anchor.set_origin(position);
+        this.widget.subwindow_origin = Some(position);
         let subwindow_type = SubwindowType::Tooltip(this.widget.text.to_string());
         this.ctx
             .create_attached_subwindow(subwindow_type, overlay, position);
@@ -312,6 +326,8 @@ impl Tooltip {
         }
         let overlay = self.build_overlay();
         let position = ctx.to_window(Point::ZERO);
+        self.shared_anchor.set_origin(position);
+        self.subwindow_origin = Some(position);
         let subwindow_type = SubwindowType::Tooltip(self.text.to_string());
         ctx.create_attached_subwindow(subwindow_type, overlay, position);
     }
@@ -461,6 +477,23 @@ impl Widget for Tooltip {
 
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
         self.anchor_size = size;
+        self.shared_anchor.set_size(size);
+        // LayoutCtx has no `to_window`, so refresh the shared origin and
+        // reposition the bubble through a deferred mutation: if the anchor
+        // moved while the tooltip is visible, the subwindow follows it.
+        if ctx.get_attached_subwindow::<Overlay>().is_some() {
+            ctx.mutate_self_later(|mut tooltip| {
+                let mut tooltip = tooltip.downcast::<Tooltip>();
+                let position = tooltip.ctx.to_window(Point::ZERO);
+                tooltip.widget.shared_anchor.set_origin(position);
+                if tooltip.widget.subwindow_origin != Some(position)
+                    && let Some(id) = tooltip.ctx.get_attached_subwindow::<Overlay>()
+                {
+                    tooltip.widget.subwindow_origin = Some(position);
+                    tooltip.ctx.reposition_subwindow(id, position);
+                }
+            });
+        }
         ctx.run_layout(&mut self.content, size);
         ctx.place_child(&mut self.content, Point::ORIGIN);
         ctx.derive_baselines(&self.content);
@@ -468,10 +501,18 @@ impl Widget for Tooltip {
 
     fn paint(
         &mut self,
-        _ctx: &mut PaintCtx<'_>,
+        ctx: &mut PaintCtx<'_>,
         _props: &PropertiesRef<'_>,
         _painter: &mut Painter<'_>,
     ) {
+        // Ancestor moves do not rerun `layout`, but they do damage and
+        // repaint this widget. Refresh the shared anchor origin here so the
+        // overlay keeps computing flip/clamp and anchor exclusion against
+        // the anchor's current window position.
+        let position = ctx.to_window(Point::ZERO);
+        if self.shared_anchor.get().0 != Some(position) {
+            self.shared_anchor.set_origin(position);
+        }
     }
 
     fn accessibility_role(&self) -> Role {
@@ -480,10 +521,17 @@ impl Widget for Tooltip {
 
     fn accessibility(
         &mut self,
-        _ctx: &mut AccessCtx<'_>,
+        ctx: &mut AccessCtx<'_>,
         _props: &PropertiesRef<'_>,
         _node: &mut Node,
     ) {
+        // The accessibility pass runs whenever the widget's transform
+        // changes, so it is the most reliable place to keep the shared
+        // anchor origin fresh while an assistive technology is attached.
+        let position = ctx.to_window(Point::ZERO);
+        if self.shared_anchor.get().0 != Some(position) {
+            self.shared_anchor.set_origin(position);
+        }
     }
 
     fn children_ids(&self) -> ChildrenIds {
@@ -605,6 +653,160 @@ mod tests {
             harness.clear_focus();
             harness.render();
             assert!(!overlay_attached(&mut harness));
+        }
+    }
+
+    mod anchor_tracking {
+        use super::*;
+        use crate::widgets::test_support;
+        use xilem::masonry::{
+            core::WidgetId,
+            testing::TestHarness,
+            widgets::{Button, Flex, Label},
+        };
+
+        fn shared_anchor(
+            harness: &mut TestHarness<Flex>,
+            id: WidgetId,
+        ) -> (Option<Point>, Size) {
+            harness.edit_widget_with_id(id, |mut widget| {
+                widget
+                    .downcast::<Tooltip>()
+                    .widget
+                    .shared_anchor
+                    .get()
+            })
+        }
+
+        #[test]
+        fn shared_anchor_tracks_origin_and_size_when_shown() {
+            let tooltip = Tooltip::new(
+                Button::new(label("anchor")).prepare().erased(),
+                "tip",
+                style(),
+            )
+            .delay(Duration::ZERO);
+            let tooltip = tooltip.prepare();
+            let tooltip_id = tooltip.id();
+            let root = Flex::row().with_fixed(tooltip.erased());
+            let mut harness = test_support::harness(root);
+            harness.render();
+
+            let widget = harness.get_widget_with_id(tooltip_id);
+            let center = widget.ctx().window_transform() * widget.ctx().border_box().center();
+            harness.mouse_move(center);
+            harness.render();
+
+            let (origin, size) = shared_anchor(&mut harness, tooltip_id);
+            assert!(origin.is_some(), "shared anchor origin should be set");
+            assert!(size.width > 0.0 && size.height > 0.0);
+        }
+
+        #[test]
+        fn shared_anchor_origin_follows_anchor_moves() {
+            let sibling = Label::new("x").prepare();
+            let sibling_id = sibling.id();
+            let (mut harness, tooltip_id) = flex_tooltip_harness(sibling);
+            harness.render();
+            show_tooltip(&mut harness, tooltip_id);
+
+            let (origin_before, _) = shared_anchor(&mut harness, tooltip_id);
+
+            // Nudge the sibling so the tooltip shifts right but stays under
+            // the pointer, then force a repaint: `paint` refreshes the shared
+            // anchor origin even though ancestor moves skip `layout`.
+            nudge_sibling(&mut harness, sibling_id);
+            harness.edit_widget_with_id(tooltip_id, |mut widget| {
+                widget.ctx.request_paint_only();
+            });
+            harness.render();
+
+            let (origin_after, _) = shared_anchor(&mut harness, tooltip_id);
+            assert!(
+                origin_after.unwrap().x > origin_before.unwrap().x,
+                "shared anchor origin should follow the moved tooltip"
+            );
+        }
+
+        #[test]
+        fn visible_tooltip_repositions_when_anchor_moves() {
+            let sibling = Label::new("x").prepare();
+            let sibling_id = sibling.id();
+            let (mut harness, tooltip_id) = flex_tooltip_harness(sibling);
+            harness.render();
+            show_tooltip(&mut harness, tooltip_id);
+
+            let subwindow_before = harness
+                .render_root()
+                .get_subwindow_root(1)
+                .ctx()
+                .window_transform()
+                * Point::ZERO;
+
+            // Move the anchor a small amount (keeping the tooltip hovered),
+            // then force its own layout pass: the deferred mutation it queues
+            // repositions the bubble subwindow.
+            nudge_sibling(&mut harness, sibling_id);
+            harness.render();
+            harness.edit_widget_with_id(tooltip_id, |mut widget| {
+                widget.ctx.request_layout();
+            });
+            harness.render();
+
+            let subwindow_after = harness
+                .render_root()
+                .get_subwindow_root(1)
+                .ctx()
+                .window_transform()
+                * Point::ZERO;
+            assert!(
+                subwindow_after.x > subwindow_before.x,
+                "the bubble subwindow should be repositioned with the anchor"
+            );
+        }
+
+        fn flex_tooltip_harness(
+            sibling: xilem::masonry::core::NewWidget<Label>,
+        ) -> (TestHarness<Flex>, WidgetId) {
+            let tooltip = Tooltip::new(
+                Button::new(label("anchor")).prepare().erased(),
+                "tip",
+                style(),
+            )
+            .delay(Duration::ZERO);
+            let tooltip = tooltip.prepare();
+            let tooltip_id = tooltip.id();
+            let root = Flex::row()
+                .with_fixed(sibling.erased())
+                .with_fixed(tooltip.erased());
+            (test_support::harness(root), tooltip_id)
+        }
+
+        fn show_tooltip(harness: &mut TestHarness<Flex>, tooltip_id: WidgetId) {
+            let widget = harness.get_widget_with_id(tooltip_id);
+            let center = widget.ctx().window_transform() * widget.ctx().border_box().center();
+            harness.mouse_move(center);
+            harness.render();
+            assert!(overlay_attached_flex(harness, tooltip_id));
+        }
+
+        /// Widens the sibling just enough to shift the tooltip a few pixels,
+        /// so the stationary pointer remains over it and the tooltip stays
+        /// visible.
+        fn nudge_sibling(harness: &mut TestHarness<Flex>, sibling_id: WidgetId) {
+            harness.edit_widget_with_id(sibling_id, |mut widget| {
+                Label::set_text(&mut widget.downcast::<Label>(), "xxxx");
+            });
+        }
+
+        fn overlay_attached_flex(harness: &mut TestHarness<Flex>, id: WidgetId) -> bool {
+            harness.edit_widget_with_id(id, |mut widget| {
+                widget
+                    .downcast::<Tooltip>()
+                    .ctx
+                    .get_attached_subwindow::<Overlay>()
+                    .is_some()
+            })
         }
     }
 }
