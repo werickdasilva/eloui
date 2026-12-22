@@ -106,10 +106,17 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         ))
         .cross_axis_alignment(CrossAxisAlignment::Center)
         .gap(Length::px(spacing.lg)),
-        text(
-            "Progress indicators are display-only; indeterminate animation belongs in extensions.",
-        )
-        .variant(TextVariant::BodyMedium),
+        flex_col((
+            text("Indeterminate").variant(TextVariant::TitleMedium),
+            flex_row((
+                progress(0.0).indeterminate(true),
+                progress_circular(0.0).indeterminate(true),
+            ))
+            .cross_axis_alignment(CrossAxisAlignment::Center)
+            .gap(Length::px(spacing.lg)),
+            text("Progress indicators are display-only and report no actions.")
+                .variant(TextVariant::BodyMedium),
+        )),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Stretch)
     .gap(Length::px(spacing.md))

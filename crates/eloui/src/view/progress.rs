@@ -83,7 +83,8 @@ impl ComponentTheme for ProgressTheme {
 /// `value` ranges from `0.0` (empty) to `1.0` (full) and is clamped by the
 /// widget. The bar fills the width offered by the layout; wrap it in a
 /// stretched container to control its width. Use [`progress_circular`] for a
-/// ring.
+/// ring, or [`ProgressView::indeterminate`] for an animated bar of unknown
+/// duration.
 pub fn progress<State: 'static, Action: 'static>(value: f64) -> ProgressView<State, Action> {
     ProgressView::new(ProgressShape::Linear, value)
 }
@@ -92,20 +93,22 @@ pub fn progress<State: 'static, Action: 'static>(value: f64) -> ProgressView<Sta
 ///
 /// `value` ranges from `0.0` (empty) to `1.0` (full) and is clamped by the
 /// widget. The ring is sized by the theme [`diameter`](ProgressTheme::diameter)
-/// or [`ProgressView::diameter`].
+/// or [`ProgressView::diameter`]. Use [`ProgressView::indeterminate`] for an
+/// animated ring of unknown progress.
 pub fn progress_circular<State: 'static, Action: 'static>(
     value: f64,
 ) -> ProgressView<State, Action> {
     ProgressView::new(ProgressShape::Circular, value)
 }
 
-/// A determinate, display-only progress indicator, linear or circular.
+/// A progress indicator, linear or circular, determinate or indeterminate.
 ///
 /// Build with [`progress`] or [`progress_circular`].
 #[must_use = "View values do nothing unless provided to Xilem."]
 pub struct ProgressView<State: 'static, Action: 'static> {
     shape: ProgressShape,
     value: f64,
+    indeterminate: bool,
     disabled: bool,
     track_height: Option<Length>,
     stroke_width: Option<Length>,
@@ -119,6 +122,7 @@ impl<State: 'static, Action: 'static> ProgressView<State, Action> {
         Self {
             shape,
             value,
+            indeterminate: false,
             disabled: false,
             track_height: None,
             stroke_width: None,
@@ -143,6 +147,16 @@ impl<State: 'static, Action: 'static> ProgressView<State, Action> {
     /// Overrides the outer diameter of a circular progress ring.
     pub fn diameter(mut self, diameter: Length) -> Self {
         self.diameter = Some(diameter);
+        self
+    }
+
+    /// Enables or disables the animated indeterminate mode.
+    ///
+    /// While enabled the indicator loops an animation for work of unknown
+    /// duration and `value` is ignored. Works for both linear bars and
+    /// circular rings.
+    pub fn indeterminate(mut self, indeterminate: bool) -> Self {
+        self.indeterminate = indeterminate;
         self
     }
 
@@ -201,7 +215,8 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ProgressV
         let widget = LowLevelProgress::new(self.shape, self.value, colors)
             .track_height(track_height)
             .stroke_width(stroke_width)
-            .diameter(diameter);
+            .diameter(diameter)
+            .indeterminate(self.indeterminate);
 
         (ctx.create_pod(widget), ProgressViewState { theme })
     }
@@ -223,6 +238,9 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ProgressV
         }
         if self.value != prev.value {
             LowLevelProgress::set_value(&mut element, self.value);
+        }
+        if self.indeterminate != prev.indeterminate {
+            LowLevelProgress::set_indeterminate(&mut element, self.indeterminate);
         }
 
         let metrics = self.metrics(&theme);
@@ -331,5 +349,14 @@ mod tests {
             (Length::px(10.0), Length::px(5.0), Length::px(64.0))
         );
         assert_eq!(view.colors(&theme), theme.disabled_colors);
+    }
+
+    #[test]
+    fn indeterminate_builder_preserves_value() {
+        let view: ProgressView<(), ()> = progress(0.5);
+        assert!(!view.indeterminate);
+        let view: ProgressView<(), ()> = progress_circular(0.5).indeterminate(true);
+        assert!(view.indeterminate);
+        assert_eq!(view.shape, ProgressShape::Circular);
     }
 }

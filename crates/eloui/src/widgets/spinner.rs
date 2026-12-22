@@ -141,7 +141,7 @@ impl Widget for Spinner {
             return;
         }
 
-        self.rotation_progress = advance_rotation(self.rotation_progress, interval, self.duration);
+        self.rotation_progress = advance_phase(self.rotation_progress, interval, self.duration);
         ctx.request_anim_frame();
         ctx.request_paint_only();
     }
@@ -223,8 +223,8 @@ impl Widget for Spinner {
     }
 }
 
-/// Advances the rotation progress by one frame and wraps it into `0.0..=1.0`.
-fn advance_rotation(progress: f64, interval_ns: u64, duration: Duration) -> f64 {
+/// Advances a looping `0.0..=1.0` phase by one frame and wraps it.
+pub(crate) fn advance_phase(progress: f64, interval_ns: u64, duration: Duration) -> f64 {
     let duration_secs = duration.as_secs_f64();
     if duration_secs <= 0.0 {
         return progress;
@@ -244,9 +244,9 @@ mod tests {
     #[test]
     fn rotation_advances_and_wraps() {
         let duration = Duration::from_secs(1);
-        assert!((advance_rotation(0.0, 500_000_000, duration) - 0.5).abs() < 1e-9);
-        assert!((advance_rotation(0.75, 500_000_000, duration) - 0.25).abs() < 1e-9);
-        assert_eq!(advance_rotation(0.4, 500_000_000, Duration::ZERO), 0.4);
+        assert!((advance_phase(0.0, 500_000_000, duration) - 0.5).abs() < 1e-9);
+        assert!((advance_phase(0.75, 500_000_000, duration) - 0.25).abs() < 1e-9);
+        assert_eq!(advance_phase(0.4, 500_000_000, Duration::ZERO), 0.4);
     }
 
     #[test]

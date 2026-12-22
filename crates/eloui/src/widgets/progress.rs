@@ -1,5 +1,7 @@
 //! Low-level themed progress indicator widget.
 
+use std::time::Duration;
+
 use xilem::masonry::{
     accesskit::{Node, Role},
     core::{
@@ -11,7 +13,7 @@ use xilem::masonry::{
     layout::{LenReq, Length},
 };
 
-use crate::theme::Color;
+use crate::{theme::Color, widgets::spinner::advance_phase};
 
 /// The shape of a [`Progress`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,14 +41,19 @@ impl ProgressColors {
     }
 }
 
-/// A non-interactive determinate progress indicator, linear or circular.
+/// A non-interactive progress indicator, linear or circular.
 ///
 /// The higher-level [`ProgressView`](crate::view::ProgressView) creates this
 /// widget and supplies its value, colors and metrics. The widget paints a
 /// rounded track and the filled portion for the clamped `0.0..=1.0` value.
+/// In [`indeterminate`](Self::indeterminate) mode it instead animates an
+/// indeterminate indicator and ignores `value`.
 pub struct Progress {
     shape: ProgressShape,
     value: f64,
+    indeterminate: bool,
+    indeterminate_duration: Duration,
+    phase: f64,
     colors: ProgressColors,
     track_height: Length,
     stroke_width: Length,
@@ -62,6 +69,9 @@ impl Progress {
         Self {
             shape,
             value: value.clamp(0.0, 1.0),
+            indeterminate: false,
+            indeterminate_duration: Duration::from_millis(1600),
+            phase: 0.0,
             colors,
             track_height: Length::px(6.0),
             stroke_width: Length::px(4.0),
@@ -100,6 +110,23 @@ impl Progress {
     /// Sets the colors of the track and indicator.
     pub fn colors(mut self, colors: ProgressColors) -> Self {
         self.colors = colors;
+        self
+    }
+
+    /// Enables or disables the animated indeterminate mode.
+    ///
+    /// While enabled the widget ignores `value` and loops an indeterminate
+    /// animation over [`indeterminate_duration`](Self::indeterminate_duration).
+    pub fn indeterminate(mut self, indeterminate: bool) -> Self {
+        self.indeterminate = indeterminate;
+        self
+    }
+
+    /// Sets the duration of one indeterminate animation cycle.
+    ///
+    /// A zero duration stops the animation at its current phase.
+    pub fn indeterminate_duration(mut self, duration: Duration) -> Self {
+        self.indeterminate_duration = duration;
         self
     }
 
@@ -146,6 +173,33 @@ impl Progress {
             this.ctx.request_paint_only();
         }
     }
+
+    /// Enables or disables the animated indeterminate mode.
+    ///
+    /// Enabling requests animation frames while the duration is non-zero;
+    /// disabling stops the loop and repaints the determinate value.
+    pub fn set_indeterminate(this: &mut WidgetMut<'_, Self>, indeterminate: bool) {
+        if this.widget.indeterminate != indeterminate {
+            this.widget.indeterminate = indeterminate;
+            this.ctx.request_paint_only();
+            this.ctx.request_accessibility_update();
+            if indeterminate && !this.widget.indeterminate_duration.is_zero() {
+                this.ctx.request_anim_frame();
+            }
+        }
+    }
+
+    /// Updates the indeterminate animation period.
+    ///
+    /// A zero duration stops the animation at its current phase.
+    pub fn set_indeterminate_duration(this: &mut WidgetMut<'_, Self>, duration: Duration) {
+        if this.widget.indeterminate_duration != duration {
+            this.widget.indeterminate_duration = duration;
+            if this.widget.indeterminate && !duration.is_zero() {
+                this.ctx.request_anim_frame();
+            }
+        }
+    }
 }
 
 impl Widget for Progress {
@@ -155,10 +209,30 @@ impl Widget for Progress {
 
     fn update(
         &mut self,
-        _ctx: &mut UpdateCtx<'_>,
+        ctx: &mut UpdateCtx<'_>,
         _props: &mut PropertiesMut<'_>,
-        _event: &Update,
+        event: &Update,
     ) {
+        if matches!(event, Update::WidgetAdded)
+            && self.indeterminate
+            && !self.indeterminate_duration.is_zero()
+        {
+            ctx.request_anim_frame();
+        }
+    }
+
+    fn on_anim_frame(
+        &mut self,
+        ctx: &mut UpdateCtx<'_>,
+        _props: &mut PropertiesMut<'_>,
+        interval: u64,
+    ) {
+        if !self.indeterminate || self.indeterminate_duration.is_zero() {
+            return;
+        }
+        self.phase = advance_phase(self.phase, interval, self.indeterminate_duration);
+        ctx.request_anim_frame();
+        ctx.request_paint_only();
     }
 
     fn measure(
@@ -205,9 +279,11 @@ impl Widget for Progress {
         _props: &PropertiesRef<'_>,
         node: &mut Node,
     ) {
-        node.set_numeric_value(self.value);
         node.set_min_numeric_value(0.0);
         node.set_max_numeric_value(1.0);
+        if !self.indeterminate {
+            node.set_numeric_value(self.value);
+        }
     }
 
     fn children_ids(&self) -> ChildrenIds {
@@ -235,8 +311,32 @@ impl Progress {
                 .draw();
         }
 
+        if self.colors.indicator.components[3] <= 0.0 {
+            return;
+        }
+
+        if self.indeterminate {
+            // A segment a fraction of the track width slides across and back,
+            // clipped to the track so it enters and exits at the edges.
+            let (offset, width) = indeterminate_segment(track.width(), self.phase);
+            let segment = Rect::new(
+                track.x0 + offset,
+                track.y0,
+                track.x0 + offset + width,
+                track.y1,
+            );
+            let visible = segment.intersect(track);
+            if visible.width() > 0.0 {
+                let segment_radius = radius.min(visible.width() * 0.5);
+                painter
+                    .fill(visible.to_rounded_rect(segment_radius), self.colors.indicator)
+                    .draw();
+            }
+            return;
+        }
+
         let fill_width = track.width() * self.value;
-        if fill_width > 0.0 && self.colors.indicator.components[3] > 0.0 {
+        if fill_width > 0.0 {
             let fill = Rect::new(track.x0, track.y0, track.x0 + fill_width, track.y1);
             let fill_radius = radius.min(fill_width * 0.5);
             painter
@@ -273,10 +373,23 @@ impl Progress {
             painter.stroke(ring, &stroke, self.colors.track).draw();
         }
 
-        if self.value > 0.0 && self.colors.indicator.components[3] > 0.0 {
-            // Arc angles start at the positive x axis; rotate so 0 is top.
-            let start = -std::f64::consts::FRAC_PI_2;
-            let sweep = self.value * std::f64::consts::TAU;
+        if self.colors.indicator.components[3] <= 0.0 {
+            return;
+        }
+
+        // Arc angles start at the positive x axis; rotate so 0 is top.
+        let (start, sweep) = if self.indeterminate {
+            // The arc rotates continuously while its sweep breathes between
+            // a small and a large fraction of the circumference.
+            let start = -std::f64::consts::FRAC_PI_2 + self.phase * std::f64::consts::TAU;
+            let grow = 1.0 - (2.0 * self.phase - 1.0).abs();
+            let sweep = (0.15 + 0.35 * grow) * std::f64::consts::TAU;
+            (start, sweep)
+        } else {
+            (-std::f64::consts::FRAC_PI_2, self.value * std::f64::consts::TAU)
+        };
+
+        if sweep > 0.0 {
             let arc = Arc::new(center, Vec2::new(radius, radius), start, sweep, 0.0);
             let cap_stroke = Stroke {
                 start_cap: Cap::Round,
@@ -290,9 +403,27 @@ impl Progress {
     }
 }
 
+/// Computes the offset and width of the sliding segment of an indeterminate
+/// linear bar, as fractions of the track width.
+///
+/// The segment is 40% of the track width and travels from fully off the left
+/// edge to fully off the right edge and back over one `phase` cycle, eased
+/// with a smoothstep so it accelerates out of and into the edges.
+fn indeterminate_segment(track_width: f64, phase: f64) -> (f64, f64) {
+    let width = track_width * 0.4;
+    let p = if phase < 0.5 {
+        phase * 2.0
+    } else {
+        2.0 - phase * 2.0
+    };
+    let eased = p * p * (3.0 - 2.0 * p);
+    (-width + eased * (track_width + width), width)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::widgets::test_support::harness;
 
     fn colors() -> ProgressColors {
         ProgressColors::new(Color::BLACK, Color::WHITE)
@@ -312,5 +443,71 @@ mod tests {
             Progress::circular(1.0, colors()).shape,
             ProgressShape::Circular
         );
+    }
+
+    #[test]
+    fn indeterminate_segment_starts_and_ends_offscreen() {
+        let (x0, w) = indeterminate_segment(100.0, 0.0);
+        assert_eq!(x0, -w);
+        let (x1, _) = indeterminate_segment(100.0, 0.5);
+        assert_eq!(x1, 100.0);
+        let (x2, _) = indeterminate_segment(100.0, 1.0);
+        assert_eq!(x2, -w);
+    }
+
+    #[test]
+    fn indeterminate_segment_eases_through_the_middle() {
+        // Smoothstep is symmetric: quarter and three-quarter phases land at
+        // the same eased position.
+        let (x_a, _) = indeterminate_segment(100.0, 0.25);
+        let (x_b, _) = indeterminate_segment(100.0, 0.75);
+        assert!((x_a - x_b).abs() < 1e-9);
+        // Early in the sweep the smoothstep lags behind the linear position.
+        let (x_early, _) = indeterminate_segment(100.0, 0.125);
+        let linear = -40.0 + 0.25 * 140.0;
+        assert!(x_early < linear);
+    }
+
+    #[test]
+    fn indeterminate_builder_and_setter_toggle_mode() {
+        let mut widget = harness(Progress::linear(0.5, colors()).indeterminate(true));
+        widget.edit_root_widget(|progress| {
+            assert!(progress.widget.indeterminate);
+            assert!(!progress.widget.indeterminate_duration.is_zero());
+        });
+        widget.edit_root_widget(|mut progress| {
+            Progress::set_indeterminate(&mut progress, false);
+        });
+        widget.edit_root_widget(|progress| {
+            assert!(!progress.widget.indeterminate);
+        });
+    }
+
+    #[test]
+    fn indeterminate_mode_advances_phase_over_time() {
+        let mut widget = harness(
+            Progress::circular(0.0, colors())
+                .indeterminate(true)
+                .indeterminate_duration(Duration::from_secs(1)),
+        );
+        widget.animate_ms(100);
+        widget.edit_root_widget(|progress| {
+            assert!(progress.widget.phase > 0.0);
+            assert!(progress.widget.phase < 1.0);
+        });
+        widget.animate_ms(2000);
+        widget.edit_root_widget(|progress| {
+            // The phase wraps but keeps animating.
+            assert!(progress.widget.phase >= 0.0 && progress.widget.phase < 1.0);
+        });
+    }
+
+    #[test]
+    fn determinate_mode_does_not_animate() {
+        let mut widget = harness(Progress::linear(0.5, colors()));
+        widget.animate_ms(500);
+        widget.edit_root_widget(|progress| {
+            assert_eq!(progress.widget.phase, 0.0);
+        });
     }
 }
