@@ -15,7 +15,9 @@ use xilem::masonry::{
     core::{
         AccessCtx, ArcStr, ChildrenIds, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction,
         PaintCtx, PointerEvent, PropertiesMut, PropertiesRef, PropertySet, RegisterCtx,
-        StyleProperty, SubwindowType, TimerKey, Update, UpdateCtx, Widget, WidgetMut, WidgetPod,
+        StyleProperty, SubwindowType, TextEvent, TimerKey, Update, UpdateCtx, Widget, WidgetMut,
+        WidgetPod,
+        keyboard::{Key, KeyState, NamedKey},
     },
     imaging::Painter,
     kurbo::{Axis, Point, Size},
@@ -61,8 +63,9 @@ pub struct TooltipBubbleStyle {
 /// painted above every regular widget, including later siblings and clipping
 /// ancestors. The tooltip sizes itself to its anchor `content` only, starts
 /// hidden, and waits `delay` while the pointer remains hovered before showing
-/// the bubble. The bubble stays hidden after a press until the pointer leaves
-/// and re-enters.
+/// the bubble. Keyboard focus on the anchor or a descendant shows the bubble
+/// through the same delay, and Escape dismisses a visible bubble. The bubble
+/// stays hidden after a press until the pointer leaves and re-enters.
 pub struct Tooltip {
     content: WidgetPod<dyn Widget>,
     text: ArcStr,
@@ -74,6 +77,7 @@ pub struct Tooltip {
     disabled: bool,
     anchor_size: Size,
     hovered: bool,
+    focused: bool,
     dismissed: bool,
 }
 
@@ -98,6 +102,7 @@ impl Tooltip {
             disabled: false,
             anchor_size: Size::ZERO,
             hovered: false,
+            focused: false,
             dismissed: false,
         }
     }
@@ -146,6 +151,7 @@ impl Tooltip {
         this.widget.disabled = disabled;
         if disabled {
             this.widget.hovered = false;
+            this.widget.focused = false;
             this.widget.dismissed = false;
             this.ctx.cancel_timer(TOOLTIP_TIMER_KEY);
             if let Some(id) = this.ctx.get_attached_subwindow::<Overlay>() {
@@ -328,6 +334,23 @@ impl Tooltip {
         self.dismissed = false;
         self.hide_in_event(ctx);
     }
+
+    /// Arms the dwell timer or shows the bubble immediately, shared by the
+    /// hover and keyboard-focus triggers.
+    fn arm_tooltip(&mut self, ctx: &mut UpdateCtx<'_>) {
+        if self.disabled
+            || ctx.is_disabled()
+            || self.dismissed
+            || ctx.get_attached_subwindow::<Overlay>().is_some()
+        {
+            return;
+        }
+        if self.delay.is_zero() {
+            self.show_in_update(ctx);
+        } else if !ctx.has_timer(TOOLTIP_TIMER_KEY) {
+            ctx.set_timer(TOOLTIP_TIMER_KEY, self.delay);
+        }
+    }
 }
 
 impl Widget for Tooltip {
@@ -356,26 +379,53 @@ impl Widget for Tooltip {
         }
     }
 
+    fn on_text_event(
+        &mut self,
+        ctx: &mut EventCtx<'_>,
+        _props: &mut PropertiesMut<'_>,
+        event: &TextEvent,
+    ) {
+        match event {
+            // Escape reaches this widget through ancestor bubbling whenever a
+            // descendant anchor holds focus, which is exactly when a
+            // focus-triggered bubble can be visible.
+            TextEvent::Keyboard(key_event)
+                if key_event.state == KeyState::Up
+                    && key_event.key == Key::Named(NamedKey::Escape)
+                    && ctx.get_attached_subwindow::<Overlay>().is_some() =>
+            {
+                ctx.cancel_timer(TOOLTIP_TIMER_KEY);
+                self.dismissed = true;
+                self.hide_in_event(ctx);
+                ctx.set_handled();
+            }
+            TextEvent::WindowFocusChange(false) => {
+                ctx.cancel_timer(TOOLTIP_TIMER_KEY);
+                self.hide_in_event(ctx);
+            }
+            _ => {}
+        }
+    }
+
     fn update(&mut self, ctx: &mut UpdateCtx<'_>, _props: &mut PropertiesMut<'_>, event: &Update) {
         match event {
             Update::ChildHoveredChanged(true) | Update::HoveredChanged(true) => {
                 self.hovered = true;
-                if self.disabled
-                    || ctx.is_disabled()
-                    || self.dismissed
-                    || ctx.get_attached_subwindow::<Overlay>().is_some()
-                {
-                    return;
-                }
-                if self.delay.is_zero() {
-                    self.show_in_update(ctx);
-                } else if !ctx.has_timer(TOOLTIP_TIMER_KEY) {
-                    ctx.set_timer(TOOLTIP_TIMER_KEY, self.delay);
-                }
+                self.arm_tooltip(ctx);
             }
             Update::ChildHoveredChanged(false) | Update::HoveredChanged(false) => {
                 ctx.cancel_timer(TOOLTIP_TIMER_KEY);
                 self.hovered = false;
+                self.dismissed = false;
+                self.hide_in_update(ctx);
+            }
+            Update::ChildFocusChanged(true) | Update::FocusChanged(true) => {
+                self.focused = true;
+                self.arm_tooltip(ctx);
+            }
+            Update::ChildFocusChanged(false) | Update::FocusChanged(false) => {
+                ctx.cancel_timer(TOOLTIP_TIMER_KEY);
+                self.focused = false;
                 self.dismissed = false;
                 self.hide_in_update(ctx);
             }
@@ -388,7 +438,7 @@ impl Widget for Tooltip {
                 if *key == TOOLTIP_TIMER_KEY
                     && !self.disabled
                     && !ctx.is_disabled()
-                    && self.hovered
+                    && (self.hovered || self.focused)
                     && !self.dismissed
                     && ctx.get_attached_subwindow::<Overlay>().is_none() =>
             {
@@ -483,5 +533,78 @@ mod tests {
         assert_eq!(tooltip.gap, Length::px(6.0));
         assert_eq!(tooltip.max_overlay_width, Some(Length::px(240.0)));
         assert!(tooltip.disabled);
+        assert!(!tooltip.focused);
+    }
+
+    mod focus {
+        use super::*;
+        use crate::widgets::test_support;
+        use xilem::masonry::{testing::TestHarness, widgets::Button};
+
+        fn tooltip_harness() -> TestHarness<Tooltip> {
+            let tooltip = Tooltip::new(
+                Button::new(label("anchor")).prepare().erased(),
+                "tip",
+                style(),
+            );
+            test_support::harness(tooltip)
+        }
+
+        fn overlay_attached(harness: &mut TestHarness<Tooltip>) -> bool {
+            harness.edit_root_widget(|widget| {
+                widget.ctx.get_attached_subwindow::<Overlay>().is_some()
+            })
+        }
+
+        fn tab(harness: &mut TestHarness<Tooltip>) {
+            harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::Tab)));
+            harness.render();
+        }
+
+        #[test]
+        fn keyboard_focus_shows_tooltip_after_delay() {
+            let mut harness = tooltip_harness();
+            harness.render();
+            assert!(!overlay_attached(&mut harness));
+
+            // Tab moves focus into the anchor button; the tooltip arms its
+            // dwell timer just like a hover would.
+            tab(&mut harness);
+            assert!(!overlay_attached(&mut harness));
+
+            harness.advance_time(DEFAULT_TOOLTIP_DELAY);
+            harness.render();
+            assert!(overlay_attached(&mut harness));
+        }
+
+        #[test]
+        fn escape_dismisses_focus_shown_tooltip() {
+            let mut harness = tooltip_harness();
+            harness.render();
+
+            tab(&mut harness);
+            harness.advance_time(DEFAULT_TOOLTIP_DELAY);
+            harness.render();
+            assert!(overlay_attached(&mut harness));
+
+            harness.process_text_event(TextEvent::key_up(Key::Named(NamedKey::Escape)));
+            harness.render();
+            assert!(!overlay_attached(&mut harness));
+        }
+
+        #[test]
+        fn focus_loss_hides_tooltip() {
+            let mut harness = tooltip_harness();
+            harness.render();
+
+            tab(&mut harness);
+            harness.advance_time(DEFAULT_TOOLTIP_DELAY);
+            harness.render();
+            assert!(overlay_attached(&mut harness));
+
+            harness.clear_focus();
+            harness.render();
+            assert!(!overlay_attached(&mut harness));
+        }
     }
 }
