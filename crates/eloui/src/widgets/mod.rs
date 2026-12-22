@@ -17,6 +17,7 @@ mod slider;
 mod spinner;
 mod switch;
 mod tag;
+mod text_area;
 #[cfg(test)]
 mod test_support;
 mod text_input;
@@ -43,6 +44,7 @@ pub(crate) use slider::format_value;
 pub use spinner::{Spinner, SpinnerColors};
 pub use switch::{Switch, SwitchToggled};
 pub use tag::{Tag, TagAction};
+pub use text_area::{TextArea, TextAreaColors, TextAreaStateColors};
 pub(crate) use text_input::PointerTransparent;
 pub use text_input::{
     ReadOnlyText, TextInput, TextInputAction, TextInputColors, TextInputStateColors,

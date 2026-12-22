@@ -159,7 +159,7 @@ impl Widget for PointerTransparent {
     }
 }
 
-fn wrap_icon(icon: NewWidget<dyn Widget>) -> WidgetPod<dyn Widget> {
+pub(crate) fn wrap_icon(icon: NewWidget<dyn Widget>) -> WidgetPod<dyn Widget> {
     NewWidget::new(PointerTransparent::new(icon))
         .erased()
         .to_pod()
@@ -174,6 +174,7 @@ fn wrap_icon(icon: NewWidget<dyn Widget>) -> WidgetPod<dyn Widget> {
 pub struct ReadOnlyText {
     area: WidgetPod<MasonryTextArea<false>>,
     clip: bool,
+    multiline: bool,
 }
 
 impl ReadOnlyText {
@@ -187,12 +188,19 @@ impl ReadOnlyText {
         Self {
             area: area.to_pod(),
             clip: false,
+            multiline: false,
         }
     }
 
     /// Sets whether text overflowing the widget's bounds is clipped.
     pub fn clip(mut self, clip: bool) -> Self {
         self.clip = clip;
+        self
+    }
+
+    /// Sets whether the widget reports a multiline text input role.
+    pub fn multiline(mut self, multiline: bool) -> Self {
+        self.multiline = multiline;
         self
     }
 
@@ -266,7 +274,11 @@ impl Widget for ReadOnlyText {
     }
 
     fn accessibility_role(&self) -> Role {
-        Role::TextInput
+        if self.multiline {
+            Role::MultilineTextInput
+        } else {
+            Role::TextInput
+        }
     }
 
     fn accessibility(

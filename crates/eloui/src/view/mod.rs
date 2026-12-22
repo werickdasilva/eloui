@@ -17,6 +17,7 @@ mod spinner;
 mod switch;
 mod tag;
 mod text;
+mod text_area;
 mod text_input;
 mod tooltip;
 
@@ -52,6 +53,7 @@ pub use spinner::{SpinnerColors, SpinnerTheme, SpinnerView, spinner};
 pub use switch::{SwitchTheme, SwitchView, switch};
 pub use tag::{TagTheme, TagView, tag};
 pub use text::{TextView, TextViewTheme, text};
+pub use text_area::{TextAreaTheme, TextAreaView, text_area};
 pub use text_input::{TextInputTheme, TextInputView, text_input};
 pub use tooltip::{
     OverlayAlign, OverlayPlacement, OverlaySide, TooltipTheme, TooltipView, tooltip,
