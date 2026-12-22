@@ -22,7 +22,10 @@ mod tooltip;
 pub use alert_banner::{
     AlertBannerColors, AlertBannerTheme, AlertBannerVariant, AlertBannerView, alert_banner,
 };
-pub use avatar::{AvatarColors, AvatarSize, AvatarSizeStyle, AvatarTheme, AvatarView, avatar};
+pub use avatar::{
+    AvatarColors, AvatarSize, AvatarSizeStyle, AvatarStatus, AvatarStatusColors, AvatarTheme,
+    AvatarView, avatar,
+};
 pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge, badge_dot};
 pub use button::{
     ButtonIconPosition, ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button,

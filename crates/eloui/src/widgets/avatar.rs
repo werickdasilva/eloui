@@ -10,7 +10,7 @@ use xilem::{
             WidgetPod,
         },
         imaging::Painter,
-        kurbo::{Axis, Insets, Size, Stroke},
+        kurbo::{Axis, Insets, Rect, Size, Stroke},
         layout::{LenReq, Length, SizeDef},
         properties::{ContentColor, ObjectFit},
     },
@@ -51,6 +51,9 @@ pub struct Avatar {
     diameter: Length,
     corner_radius: Length,
     border_width: Length,
+    status_color: Option<Color>,
+    status_size: Length,
+    status_ring_width: Length,
     image: Option<ImageBrush>,
     alt_text: Option<ArcStr>,
 }
@@ -70,6 +73,9 @@ impl Avatar {
             diameter,
             corner_radius,
             border_width,
+            status_color: None,
+            status_size: Length::px(12.0),
+            status_ring_width: Length::px(2.0),
             image: None,
             alt_text: None,
         }
@@ -84,6 +90,30 @@ impl Avatar {
     /// Sets the accessible description used when an image is shown.
     pub fn alt_text(mut self, alt_text: Option<ArcStr>) -> Self {
         self.alt_text = alt_text;
+        self
+    }
+
+    /// Sets the status dot color shown at the bottom-right corner.
+    ///
+    /// `None` hides the indicator. The dot is painted inside the avatar
+    /// bounds and does not affect layout.
+    pub fn status_color(mut self, color: Option<Color>) -> Self {
+        self.status_color = color;
+        self
+    }
+
+    /// Sets the diameter of the status dot.
+    pub fn status_size(mut self, size: Length) -> Self {
+        self.status_size = size;
+        self
+    }
+
+    /// Sets the width of the separation ring drawn around the status dot.
+    ///
+    /// The ring uses the avatar's background color so the dot reads as a
+    /// cutout over images and initials alike.
+    pub fn status_ring_width(mut self, width: Length) -> Self {
+        self.status_ring_width = width;
         self
     }
 
@@ -144,6 +174,33 @@ impl Avatar {
         this.ctx.request_accessibility_update();
     }
 
+    /// Updates the status dot color (`None` hides it).
+    pub fn set_status_color(this: &mut WidgetMut<'_, Self>, color: Option<Color>) {
+        if this.widget.status_color == color {
+            return;
+        }
+        this.widget.status_color = color;
+        this.ctx.request_pre_paint();
+    }
+
+    /// Updates the status dot diameter.
+    pub fn set_status_size(this: &mut WidgetMut<'_, Self>, size: Length) {
+        if this.widget.status_size == size {
+            return;
+        }
+        this.widget.status_size = size;
+        this.ctx.request_pre_paint();
+    }
+
+    /// Updates the status dot separation ring width.
+    pub fn set_status_ring_width(this: &mut WidgetMut<'_, Self>, width: Length) {
+        if this.widget.status_ring_width == width {
+            return;
+        }
+        this.widget.status_ring_width = width;
+        this.ctx.request_pre_paint();
+    }
+
     /// Returns a mutable reference to the initials label child.
     pub fn label_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, dyn Widget> {
         this.ctx.get_mut(&mut this.widget.label)
@@ -155,6 +212,44 @@ impl Avatar {
             .mutate_child_later(&mut this.widget.label, move |mut label| {
                 label.insert_prop(ContentColor::new(foreground));
             });
+    }
+
+    /// Paints the optional status dot at the bottom-right corner, on top of
+    /// the avatar border.
+    fn paint_status(&self, painter: &mut Painter<'_>, rect: Rect) {
+        let Some(color) = self.status_color else {
+            return;
+        };
+        let diameter = self.status_size.get();
+        if diameter <= 0.0 || color.components[3] <= 0.0 {
+            return;
+        }
+
+        // Keep the dot fully inside the border box, hugging the corner with
+        // a small margin proportional to its size.
+        let pad = self.border_width.get() + diameter * 0.1;
+        let dot = Rect::new(
+            rect.x1 - pad - diameter,
+            rect.y1 - pad - diameter,
+            rect.x1 - pad,
+            rect.y1 - pad,
+        );
+
+        // A background-colored ring separates the dot from the avatar edge.
+        let ring_width = self.status_ring_width.get();
+        if ring_width > 0.0 && self.colors.background.components[3] > 0.0 {
+            painter
+                .fill(
+                    dot.inflate(ring_width, ring_width)
+                        .to_rounded_rect(diameter * 0.5 + ring_width),
+                    self.colors.background,
+                )
+                .draw();
+        }
+
+        painter
+            .fill(dot.to_rounded_rect(diameter * 0.5), color)
+            .draw();
     }
 }
 
@@ -236,6 +331,8 @@ impl Widget for Avatar {
                 .stroke(border_rect, &stroke, self.colors.border)
                 .draw();
         }
+
+        self.paint_status(painter, rect);
     }
 
     fn paint(
@@ -269,5 +366,57 @@ impl Widget for Avatar {
 
     fn children_ids(&self) -> ChildrenIds {
         ChildrenIds::from_slice(&[self.label.id()])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::widgets::test_support::{harness, label};
+
+    fn avatar() -> Avatar {
+        Avatar::new(
+            label("AB"),
+            AvatarColors::new(Color::WHITE, Color::BLACK, Color::BLACK),
+            Length::px(40.0),
+            Length::px(20.0),
+            Length::px(1.0),
+        )
+    }
+
+    #[test]
+    fn status_defaults_to_hidden() {
+        let avatar = avatar();
+        assert!(avatar.status_color.is_none());
+        assert_eq!(avatar.status_size, Length::px(12.0));
+        assert_eq!(avatar.status_ring_width, Length::px(2.0));
+    }
+
+    #[test]
+    fn status_builders_preserve_values() {
+        let avatar = avatar()
+            .status_color(Some(Color::WHITE))
+            .status_size(Length::px(16.0))
+            .status_ring_width(Length::px(3.0));
+        assert_eq!(avatar.status_color, Some(Color::WHITE));
+        assert_eq!(avatar.status_size, Length::px(16.0));
+        assert_eq!(avatar.status_ring_width, Length::px(3.0));
+    }
+
+    #[test]
+    fn status_setters_update_at_runtime() {
+        let mut widget = harness(avatar());
+        widget.edit_root_widget(|mut avatar| {
+            Avatar::set_status_color(&mut avatar, Some(Color::WHITE));
+            Avatar::set_status_size(&mut avatar, Length::px(10.0));
+        });
+        widget.edit_root_widget(|mut avatar| {
+            assert_eq!(avatar.widget.status_color, Some(Color::WHITE));
+            assert_eq!(avatar.widget.status_size, Length::px(10.0));
+            Avatar::set_status_color(&mut avatar, None);
+        });
+        widget.edit_root_widget(|avatar| {
+            assert_eq!(avatar.widget.status_color, None);
+        });
     }
 }

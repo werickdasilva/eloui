@@ -7,7 +7,9 @@
 //! ```
 
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{AvatarColors, AvatarSize, AvatarTheme, avatar, button, text};
+use eloui::view::{
+    AvatarColors, AvatarSize, AvatarStatus, AvatarTheme, avatar, button, text,
+};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::peniko::{ImageAlphaType, ImageData, ImageFormat};
@@ -74,8 +76,11 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
             .size(AvatarSize::Large)
             .image(state.image.clone())
             .alt_text("Abstract gradient profile")
+            .status(Some(AvatarStatus::Online))
     } else {
-        avatar("AL").size(AvatarSize::Large)
+        avatar("AL")
+            .size(AvatarSize::Large)
+            .status(Some(AvatarStatus::Online))
     };
     let image_toggle = if state.use_image {
         "Show initials fallback"
@@ -125,7 +130,17 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         ))
         .cross_axis_alignment(CrossAxisAlignment::Center)
         .gap(Length::px(spacing.sm)),
-        text("Avatars are display-only; status dots, groups and actions belong in compositions.")
+        text("Status indicators").variant(TextVariant::TitleMedium),
+        flex_row((
+            avatar("ON").size(AvatarSize::Small).status(Some(AvatarStatus::Online)),
+            avatar("AW").status(Some(AvatarStatus::Away)),
+            avatar("BS").size(AvatarSize::Large).status(Some(AvatarStatus::Busy)),
+            avatar("OF").status(Some(AvatarStatus::Offline)),
+            avatar("NO"),
+        ))
+        .cross_axis_alignment(CrossAxisAlignment::Center)
+        .gap(Length::px(spacing.sm)),
+        text("Avatars are display-only; groups and actions belong in compositions.")
             .variant(TextVariant::BodyMedium),
     ))
     .cross_axis_alignment(CrossAxisAlignment::Start)

@@ -5,8 +5,8 @@ use std::marker::PhantomData;
 pub use crate::widgets::AvatarColors;
 use crate::{
     theme::{
-        ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant, ThemeData,
-        resolve_component,
+        Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
+        ThemeData, resolve_component,
     },
     widgets::Avatar as LowLevelAvatar,
 };
@@ -49,6 +49,46 @@ pub struct AvatarSizeStyle {
     pub text_size: f32,
     /// Initials line height in logical pixels.
     pub line_height: f32,
+    /// Diameter of the status dot shown at the bottom-right corner.
+    pub status_size: Length,
+}
+
+/// The presence status shown by an [`AvatarView`] status dot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AvatarStatus {
+    /// The user is available.
+    Online,
+    /// The user is away.
+    Away,
+    /// The user is busy or do not disturb.
+    Busy,
+    /// The user is offline or their status is unknown.
+    Offline,
+}
+
+/// The colors used for each [`AvatarStatus`] dot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AvatarStatusColors {
+    /// Dot color for [`AvatarStatus::Online`].
+    pub online: Color,
+    /// Dot color for [`AvatarStatus::Away`].
+    pub away: Color,
+    /// Dot color for [`AvatarStatus::Busy`].
+    pub busy: Color,
+    /// Dot color for [`AvatarStatus::Offline`].
+    pub offline: Color,
+}
+
+impl AvatarStatusColors {
+    /// Returns the dot color for `status`.
+    pub fn color(self, status: AvatarStatus) -> Color {
+        match status {
+            AvatarStatus::Online => self.online,
+            AvatarStatus::Away => self.away,
+            AvatarStatus::Busy => self.busy,
+            AvatarStatus::Offline => self.offline,
+        }
+    }
 }
 
 /// The theme of [`AvatarView`]s.
@@ -72,6 +112,10 @@ pub struct AvatarTheme {
     pub corner_radius: Length,
     /// Border width of the avatar.
     pub border_width: Length,
+    /// Dot colors for each [`AvatarStatus`].
+    pub status_colors: AvatarStatusColors,
+    /// Width of the separation ring around the status dot.
+    pub status_ring_width: Length,
 }
 
 impl AvatarTheme {
@@ -94,19 +138,29 @@ impl AvatarTheme {
                 diameter: Length::px(spacing.xxl),
                 text_size: 12.0,
                 line_height: 16.0,
+                status_size: Length::px(10.0),
             },
             medium: AvatarSizeStyle {
                 diameter: Length::px(spacing.xxl + spacing.sm),
                 text_size: 14.0,
                 line_height: 20.0,
+                status_size: Length::px(12.0),
             },
             large: AvatarSizeStyle {
                 diameter: Length::px(spacing.xxxl),
                 text_size: 16.0,
                 line_height: 24.0,
+                status_size: Length::px(14.0),
             },
             corner_radius: Length::px(radius.full),
             border_width: Length::px(1.0),
+            status_colors: AvatarStatusColors {
+                online: scheme.success,
+                away: scheme.warning,
+                busy: scheme.error,
+                offline: scheme.on_surface_variant,
+            },
+            status_ring_width: Length::px(2.0),
         }
     }
 
@@ -150,6 +204,7 @@ pub fn avatar<State: 'static, Action: 'static>(
         image: None,
         alt_text: None,
         size: AvatarSize::default(),
+        status: None,
         theme: None,
         phantom: PhantomData,
     }
@@ -162,6 +217,7 @@ pub struct AvatarView<State: 'static, Action: 'static> {
     image: Option<ImageBrush>,
     alt_text: Option<ArcStr>,
     size: AvatarSize,
+    status: Option<AvatarStatus>,
     theme: Option<AvatarTheme>,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
@@ -186,6 +242,15 @@ impl<State: 'static, Action: 'static> AvatarView<State, Action> {
     /// Defaults to the fallback initials when an image is set.
     pub fn alt_text(mut self, alt_text: impl Into<ArcStr>) -> Self {
         self.alt_text = Some(alt_text.into());
+        self
+    }
+
+    /// Sets the presence status shown as a dot at the bottom-right corner.
+    ///
+    /// The dot color comes from [`AvatarTheme::status_colors`]; pass `None`
+    /// to hide the indicator. The dot size scales with [`AvatarView::size`].
+    pub fn status(mut self, status: Option<AvatarStatus>) -> Self {
+        self.status = status;
         self
     }
 
@@ -220,6 +285,11 @@ impl<State: 'static, Action: 'static> AvatarView<State, Action> {
         } else {
             None
         }
+    }
+
+    /// The status dot color for the current status, if any.
+    fn status_color(&self, theme: &AvatarTheme) -> Option<Color> {
+        self.status.map(|status| theme.status_colors.color(status))
     }
 
     fn styled_label(
@@ -268,7 +338,10 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for AvatarVie
             theme.border_width,
         )
         .image(self.image.clone())
-        .alt_text(alt_text);
+        .alt_text(alt_text)
+        .status_color(self.status_color(&theme))
+        .status_size(size.status_size)
+        .status_ring_width(theme.status_ring_width);
 
         let pod = ctx.create_pod(widget);
         (
@@ -298,9 +371,14 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for AvatarVie
             LowLevelAvatar::set_colors(&mut element, theme.colors);
             LowLevelAvatar::set_corner_radius(&mut element, theme.corner_radius);
             LowLevelAvatar::set_border_width(&mut element, theme.border_width);
+            LowLevelAvatar::set_status_ring_width(&mut element, theme.status_ring_width);
         }
         if theme_changed || size_changed {
             LowLevelAvatar::set_diameter(&mut element, size.diameter);
+            LowLevelAvatar::set_status_size(&mut element, size.status_size);
+        }
+        if self.status_color(&theme) != prev.status_color(&previous_theme) {
+            LowLevelAvatar::set_status_color(&mut element, self.status_color(&theme));
         }
         if self.image != prev.image {
             LowLevelAvatar::set_image(&mut element, self.image.clone());
@@ -438,5 +516,43 @@ mod tests {
             data.color(ColorRole::SecondaryContainer)
         );
         assert_eq!(theme.label_style, data.text_style(TextVariant::LabelLarge));
+    }
+
+    #[test]
+    fn status_colors_come_from_scheme_roles() {
+        let scheme = ColorScheme::default();
+        let theme = AvatarTheme::default();
+        assert_eq!(theme.status_colors.online, scheme.success);
+        assert_eq!(theme.status_colors.away, scheme.warning);
+        assert_eq!(theme.status_colors.busy, scheme.error);
+        assert_eq!(theme.status_colors.offline, scheme.on_surface_variant);
+        assert!(theme.small.status_size.get() < theme.medium.status_size.get());
+        assert!(theme.medium.status_size.get() < theme.large.status_size.get());
+        assert!(theme.status_ring_width.get() > 0.0);
+    }
+
+    #[test]
+    fn status_builder_and_color_resolution() {
+        let theme = AvatarTheme::default();
+        let view: AvatarView<(), ()> = avatar("AB");
+        assert!(view.status.is_none());
+        assert!(view.status_color(&theme).is_none());
+
+        for status in [
+            AvatarStatus::Online,
+            AvatarStatus::Away,
+            AvatarStatus::Busy,
+            AvatarStatus::Offline,
+        ] {
+            let view: AvatarView<(), ()> = avatar("AB").status(Some(status));
+            assert_eq!(view.status, Some(status));
+            assert_eq!(
+                view.status_color(&theme),
+                Some(theme.status_colors.color(status))
+            );
+        }
+
+        let cleared: AvatarView<(), ()> = avatar("AB").status(None);
+        assert!(cleared.status_color(&theme).is_none());
     }
 }
