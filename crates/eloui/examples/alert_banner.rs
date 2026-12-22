@@ -9,13 +9,13 @@
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
 use eloui::view::{
     AlertBannerColors, AlertBannerTheme, AlertBannerVariant, ButtonSize, alert_banner, button,
-    text,
+    scroll_area, text,
 };
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::masonry::properties::Padding;
 use xilem::style::Style;
-use xilem::view::{AnyFlexChild, CrossAxisAlignment, FlexExt, flex_col, portal};
+use xilem::view::{AnyFlexChild, CrossAxisAlignment, FlexExt, flex_col};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
 
@@ -179,10 +179,11 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
     .padding(Length::px(spacing.xl))
     .background_color(theme.color(ColorRole::Surface));
 
-    xilem::core::provides(
-        |state: &mut AppState| state.theme.clone(),
-        portal(content).constrain_horizontal(true).must_fill(true),
-    )
+    let page = scroll_area(content)
+        .constrain_horizontal(true)
+        .background_color(theme.color(ColorRole::Surface));
+
+    xilem::core::provides(|state: &mut AppState| state.theme.clone(), page)
 }
 
 fn main() -> Result<(), EventLoopError> {

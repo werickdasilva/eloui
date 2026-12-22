@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{OverlayPlacement, TooltipTheme, button, text, tooltip};
+use eloui::view::{OverlayPlacement, TooltipTheme, button, scroll_area, text, tooltip};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::masonry::properties::Padding;
@@ -114,7 +114,11 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
     .padding(Length::px(spacing.xxxl))
     .background_color(theme.color(ColorRole::Surface));
 
-    xilem::core::provides(|state: &mut AppState| state.theme.clone(), content)
+    let page = scroll_area(content)
+        .constrain_horizontal(true)
+        .background_color(theme.color(ColorRole::Surface));
+
+    xilem::core::provides(|state: &mut AppState| state.theme.clone(), page)
 }
 
 fn main() -> Result<(), EventLoopError> {

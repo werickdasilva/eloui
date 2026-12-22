@@ -13,7 +13,7 @@ use eloui::view::{ScrollTheme, button, scroll_area, text};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
-use xilem::view::{CrossAxisAlignment, flex_col, flex_row, portal, sized_box};
+use xilem::view::{CrossAxisAlignment, flex_col, flex_row, sized_box};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
 
@@ -138,10 +138,11 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
     .padding(Length::px(spacing.xl))
     .background_color(theme.color(ColorRole::Surface));
 
-    xilem::core::provides(
-        |state: &mut AppState| state.theme.clone(),
-        portal(content).constrain_horizontal(true).must_fill(true),
-    )
+    let page = scroll_area(content)
+        .constrain_horizontal(true)
+        .background_color(theme.color(ColorRole::Surface));
+
+    xilem::core::provides(|state: &mut AppState| state.theme.clone(), page)
 }
 
 fn main() -> Result<(), EventLoopError> {
