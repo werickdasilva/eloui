@@ -76,7 +76,7 @@ every component (`cargo run -p eloui --example button`, and so on).
 | Input         | `text_input` (single-line, read-only and password modes)                          |
 | Feedback      | `progress`, `progress_circular`, `spinner`, `alert_banner`, `badge`              |
 | Data display  | `avatar`, `avatar_group`, `divider`, `text`                                       |
-| Overlay       | `popover`, `tooltip`, `scroll_area`, `icon`                                       |
+| Overlay       | `dialog`, `popover`, `tooltip`, `scroll_area`, `icon`                             |
 
 ## Workspace crates
 

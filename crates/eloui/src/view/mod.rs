@@ -4,6 +4,7 @@ mod badge;
 mod button;
 mod checkbox;
 mod color;
+mod dialog;
 mod divider;
 mod icon;
 mod popover;
@@ -32,6 +33,9 @@ pub use button::{
     icon_button,
 };
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
+pub use dialog::{
+    DialogPanelBuilder, DialogTheme, DialogView, dialog, dialog_with,
+};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
 pub use icon::{IconView, icon};
 pub use popover::{

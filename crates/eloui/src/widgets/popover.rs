@@ -719,12 +719,12 @@ impl Popover {
 }
 
 /// Surface wrapper that lets arbitrary custom panel content inherit popover styling.
-struct PopoverSurface {
+pub(crate) struct PopoverSurface {
     child: WidgetPod<dyn Widget>,
 }
 
 impl PopoverSurface {
-    fn new(child: NewWidget<dyn Widget>) -> Self {
+    pub(crate) fn new(child: NewWidget<dyn Widget>) -> Self {
         Self {
             child: child.to_pod(),
         }

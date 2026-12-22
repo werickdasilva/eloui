@@ -443,7 +443,7 @@ pub struct PopoverPanelBuilder<'a, State: 'static, Action: 'static> {
 }
 
 impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action> {
-    fn new(
+    pub(crate) fn new(
         ctx: &'a mut ViewCtx,
         theme: &'a PopoverTheme,
         register_actions: bool,
@@ -656,7 +656,7 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
         self.handlers.push(handler);
     }
 
-    fn into_handlers(self) -> Vec<PanelHandler<State, Action>> {
+    pub(crate) fn into_handlers(self) -> Vec<PanelHandler<State, Action>> {
         self.handlers
     }
 }
@@ -716,6 +716,10 @@ pub struct PopoverViewState<InnerState, State: 'static, Action: 'static> {
     /// Base view id reserved for the next custom panel rebuild.
     next_slot_base: u64,
     handlers: Vec<PanelHandler<State, Action>>,
+    /// Prevents a controlled popover from reopening during the rebuild
+    /// triggered by a panel action that just dismissed it, before the
+    /// asynchronous open-change notice updates the application state.
+    suppress_controlled_open: bool,
 }
 
 impl<V, State: 'static, Action: 'static> ViewMarker for PopoverView<V, State, Action> {}
@@ -784,6 +788,7 @@ where
                 slot_base,
                 next_slot_base: slot_base.saturating_add(PANEL_SLOT_STRIDE),
                 handlers,
+                suppress_controlled_open: false,
             },
         )
     }
@@ -841,12 +846,17 @@ where
             if !open {
                 LowLevelPopover::clear_open_on_attach(&mut element);
             }
-            if LowLevelPopover::is_open(&element) != open {
-                if open {
+            let is_open = LowLevelPopover::is_open(&element);
+            if open {
+                // A panel action may have just dismissed the popover and
+                // queued an asynchronous open-change notice. Reopening here
+                // with the stale `open == true` state would bounce against
+                // that notice forever, so wait for the notice first.
+                if !is_open && !view_state.suppress_controlled_open {
                     LowLevelPopover::open(&mut element);
-                } else {
-                    LowLevelPopover::close(&mut element);
                 }
+            } else if is_open {
+                LowLevelPopover::close(&mut element);
             }
         }
 
@@ -900,6 +910,9 @@ where
                     let mut controls = PanelControls::default();
                     let result = handler(app_state, message_ctx, &mut controls);
                     if controls.is_close_requested() {
+                        if LowLevelPopover::is_open(&element) {
+                            view_state.suppress_controlled_open = true;
+                        }
                         LowLevelPopover::close(&mut element);
                     }
                     return result;
@@ -908,6 +921,7 @@ where
             }
             None => {
                 if let Some(notice) = message_ctx.take_message::<PopoverOpenChanged>() {
+                    view_state.suppress_controlled_open = false;
                     if let Some(on_toggle) = &self.on_toggle {
                         return MessageResult::Action(on_toggle(app_state, notice.0));
                     }
