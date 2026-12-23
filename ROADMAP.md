@@ -1,98 +1,98 @@
-# eloui — Roadmap de evolução
+# eloui — Evolution roadmap
 
-Guia de próximas adições à biblioteca. Organizado por fases, da refatoração
-estrutural aos componentes compostos.
+Guide to upcoming additions to the library, ordered from structural
+refactors to composite components.
 
-## Status atual (v0.1.0 publicada)
+## Current status (v0.1.0 published)
 
-**Publicado no crates.io**: `eloui`, `eloui_theme`, `eloui_icon`, `eloui_icons`.
+**Published on crates.io**: `eloui`, `eloui_theme`, `eloui_icon`, `eloui_icons`.
 
-- ~25 views públicas: button, icon_button, menu, tag, checkbox, radio(+group),
+- ~25 public views: button, icon_button, menu, tag, checkbox, radio(+group),
   switch, selector, list_view, tabs, text_input(+password), text_area,
   progress(+circular), spinner, alert_banner, badge, toast, card, empty_state,
   skeleton, avatar(+group), divider, text, icon, dialog, popover, tooltip,
   scroll_area
-- Tema reativo (`eloui_theme`), a11y via AccessKit auditada, 374 testes,
-  CI com fmt/clippy/test/doc, branch protection na `main`
+- Reactive theme (`eloui_theme`), AccessKit-audited accessibility, 374 tests,
+  CI running fmt/clippy/test/doc, branch protection on `main`
 
 ---
 
-## Fase 0 — Refatoração estrutural: `eloui_base`
+## Phase 0 — Structural refactor: `eloui_base`
 
-Separar os **widgets** (Masonry) das **views** (Xilem), espelhando a
-arquitetura do próprio Xilem/Masonry.
+Split **widgets** (Masonry) from **views** (Xilem), mirroring Xilem/Masonry's
+own architecture.
 
-**Motivação**: hoje `crates/eloui` mistura widgets e views na mesma crate.
-Separar permite que usuários avancados usem os widgets diretamente sem a
-camada de views, e deixa claro o contrato público.
+**Motivation**: `crates/eloui` currently mixes widgets and views in one
+crate. Splitting lets advanced users drive the widgets directly without the
+view layer, and clarifies the public contract.
 
-**Tarefas**:
+**Tasks**:
 
-- [ ] Criar `crates/eloui_base` movendo `src/widgets/` e a infra de widgets
-      (`test_support`, helpers compartilhados)
-- [ ] `eloui` passa a depender de `eloui_base` e re-exporta o que for
-      necessário para compatibilidade
-- [ ] Atualizar imports internos, exemplos e testes
-- [ ] Publicar `eloui_base` no crates.io e bump de versão do `eloui`
-- [ ] Documentar no CONTRIBUTING.md a nova divisão (widget em `eloui_base`,
-      view em `eloui`)
-
----
-
-## Fase 1 — Widgets fundamentais que faltam
-
-Priorizados por impacto em apps reais (CRUD, formulários, navegação).
-
-| Widget | Por quê | Complexidade |
-| ------ | ------- | ------------ |
-| `FormField` | Label + input + helper/error genérico; hoje cada input resolve sozinho | Baixa — composição de views |
-| `Link` | Navegação textual; base para breadcrumbs e conteúdo rico | Baixa |
-| `Accordion`/`Disclosure` | Seções colapsáveis; base para settings e FAQs | Média |
-| `ToggleButton`/`ButtonGroup` | Seleção única/múltipla estilizada como botões | Média |
-| `Pagination` | Composição de botões + texto; pode ser view pura | Baixa |
-| `Breadcrumbs` | Flex de links + separadores | Baixa |
-| Multi-select / `Combobox` | Estende `Selector` com múltipla escolha e busca | Média-Alta |
-| `OTPInput`/`PinInput` | Fluxo de autenticação comum | Média |
+- [ ] Create `crates/eloui_base` and move `src/widgets/` plus shared widget
+      infrastructure (`test_support`, shared helpers)
+- [ ] `eloui` depends on `eloui_base` and re-exports whatever is needed for
+      compatibility
+- [ ] Update internal imports, examples and tests
+- [ ] Publish `eloui_base` to crates.io and bump `eloui`'s version
+- [ ] Document the new split in CONTRIBUTING.md (widget in `eloui_base`,
+      view in `eloui`)
 
 ---
 
-## Fase 2 — Componentes compostos e dados
+## Phase 1 — Missing fundamental widgets
 
-| Widget | Notas |
+Prioritized by impact on real apps (CRUD, forms, navigation).
+
+| Widget | Why | Complexity |
+| ------ | --- | ---------- |
+| `FormField` | Generic label + input + helper/error; each input currently solves this alone | Low — view composition |
+| `Link` | Text navigation; base for breadcrumbs and rich content | Low |
+| `Accordion`/`Disclosure` | Collapsible sections; base for settings and FAQs | Medium |
+| `ToggleButton`/`ButtonGroup` | Single/multi selection styled as buttons | Medium |
+| `Pagination` | Buttons + text composition; can be a pure view | Low |
+| `Breadcrumbs` | Flex of links + separators | Low |
+| Multi-select / `Combobox` | Extends `Selector` with multiple choice and search | Medium-High |
+| `OTPInput`/`PinInput` | Common authentication flow | Medium |
+
+---
+
+## Phase 2 — Composite components and data
+
+| Widget | Notes |
 | ------ | ----- |
-| `DataTable` | Tabela com colunas, ordenação, seleção — sem virtualização no início |
-| `DatePicker`/`Calendar` | Picker de data com visual de calendário |
-| `ColorPicker` | Seletor de cor (svguir com `eloui_icon`) |
-| `CommandPalette` | Busca global estilo Spotlight/Ctrl+K sobre `Menu` |
-| `Stepper`/`Wizard` | Fluxo multi-etapas |
-| `TransferList` | Lista dual (mover itens entre dois painéis) |
-| `ResizablePanels` | Split view arrastável |
-| `ContextMenu` | `Menu` já existe; falta trigger por right-click |
+| `DataTable` | Columns, sorting, selection — no virtualization initially |
+| `DatePicker`/`Calendar` | Date picker with calendar view |
+| `ColorPicker` | Color selector (SVG-based, uses `eloui_icon`) |
+| `CommandPalette` | Global search in Spotlight/Ctrl+K style over `Menu` |
+| `Stepper`/`Wizard` | Multi-step flow |
+| `TransferList` | Dual listbox (move items between two panels) |
+| `ResizablePanels` | Draggable split view |
+| `ContextMenu` | `Menu` already exists; missing right-click trigger |
 
 ---
-| Infra / polish | Notas |
+| Infra / polish | Notes |
 | --------------- | ----- |
-| Animações de overlay | Fade/slide em abertura/fechamento de `Overlay` (Dialog, Popover, Toast, Tooltip) |
-| Virtualização | `ListView`/`DataTable` para listas grandes |
-| Focus trap | Completar no `Dialog` (focus circula dentro do painel) |
-| `SelectorItem` a11y | Expor `selected` no subwindow do menu |
-| Estado `expanded` do Popover | Sincronizar quando overlay fecha sozinho |
-| Ícones | Expandir `eloui_icons` sob demanda ou documentar integração com sets completos |
-| Editor rich text | Maior item — provavelmente crate separada ou feature opcional |
+| Overlay animations | Fade/slide on open/close for `Overlay` (Dialog, Popover, Toast, Tooltip) |
+| Virtualization | `ListView`/`DataTable` for large lists |
+| Focus trap | Complete it in `Dialog` (focus cycles inside the panel) |
+| `SelectorItem` a11y | Expose `selected` in the menu subwindow |
+| Popover `expanded` state | Sync when the overlay closes on its own |
+| Icons | Grow `eloui_icons` on demand or document full-set integration |
+| Rich text editor | Largest item — likely a separate crate or optional feature |
 
 ---
 
-## Convenções para novos widgets
+## Conventions for new widgets
 
-Seguir o CONTRIBUTING.md:
+Follow CONTRIBUTING.md:
 
-1. Widget em `eloui_base/src/widgets/<name>.rs` (após Fase 0) ou
-   `eloui/src/widgets/` (antes)
-2. View em `eloui/src/view/<name>.rs` com builder snake_case + tema via
+1. Widget in `eloui_base/src/widgets/<name>.rs` (after Phase 0) or
+   `eloui/src/widgets/` (before)
+2. View in `eloui/src/view/<name>.rs` with snake_case builder + theming via
    `eloui_theme`
-3. A11y: `Role`, `disabled`, estados relevantes, `request_accessibility_update()`
-   nos setters
-4. Testes de interação com o harness Masonry
-5. Exemplo `examples/<name>.rs` envolto em `scroll_area`
-6. Entrada no README (tabela de componentes) + doc comments sem links
-   para itens privados
+3. Accessibility: `Role`, `disabled`, relevant states,
+   `request_accessibility_update()` in setters
+4. Interaction tests using the Masonry harness
+5. Example `examples/<name>.rs` wrapped in `scroll_area`
+6. README entry (component table) + doc comments without links to private
+   items
