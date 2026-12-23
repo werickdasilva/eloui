@@ -76,6 +76,7 @@ every component (`cargo run -p eloui --example button`, and so on).
 | Navigation    | `tabs`                                                                            |
 | Input         | `text_input` (single-line, read-only and password modes), `text_area` (multiline) |
 | Feedback      | `progress`, `progress_circular`, `spinner`, `alert_banner`, `badge`              |
+| Containers    | `card`                                                                            |
 | Data display  | `avatar`, `avatar_group`, `divider`, `text`                                       |
 | Overlay       | `dialog`, `popover`, `tooltip`, `scroll_area`, `icon`                             |
 

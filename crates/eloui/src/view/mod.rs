@@ -2,6 +2,7 @@ mod alert_banner;
 mod avatar;
 mod badge;
 mod button;
+mod card;
 mod checkbox;
 mod color;
 mod dialog;
@@ -35,6 +36,7 @@ pub use button::{
     ButtonIconPosition, ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button,
     icon_button,
 };
+pub use card::{CardTheme, CardVariant, CardView, SurfaceStyle, card};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
 pub use dialog::{
     DialogPanelBuilder, DialogTheme, DialogView, dialog, dialog_with,

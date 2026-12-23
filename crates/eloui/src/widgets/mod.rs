@@ -16,6 +16,7 @@ mod scroll_area;
 mod selector;
 mod slider;
 mod spinner;
+mod surface;
 mod switch;
 mod tabs;
 mod tag;
@@ -47,6 +48,7 @@ pub use selector::{Selector, SelectorChanged, SelectorItemColors, SelectorMenuSt
 pub use slider::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors};
 pub(crate) use slider::format_value;
 pub use spinner::{Spinner, SpinnerColors};
+pub use surface::{Surface, SurfaceStyle};
 pub use switch::{Switch, SwitchToggled};
 pub use tabs::{TabColors, TabSelectionChanged, Tabs, TabsStyle};
 pub use tag::{Tag, TagAction};
