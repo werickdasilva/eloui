@@ -309,6 +309,7 @@ pub struct Overlay {
     child_rect: Rect,
     dismiss_on_outside_click: bool,
     dismiss_on_escape: bool,
+    dismiss_on_window_focus_loss: bool,
     focus_on_open: bool,
     focus_pending: bool,
     persistent_open: Option<SharedOpenState>,
@@ -334,6 +335,7 @@ impl Overlay {
             child_rect: Rect::ZERO,
             dismiss_on_outside_click: false,
             dismiss_on_escape: false,
+            dismiss_on_window_focus_loss: true,
             focus_on_open: false,
             focus_pending: false,
             persistent_open: None,
@@ -395,6 +397,15 @@ impl Overlay {
     /// Sets whether pressing Escape in the overlay dismisses it.
     pub fn dismiss_on_escape(mut self, dismiss: bool) -> Self {
         self.dismiss_on_escape = dismiss;
+        self
+    }
+
+    /// Sets whether losing window focus dismisses a persistent overlay.
+    ///
+    /// Defaults to `true`. Non-modal overlays such as toasts can disable it
+    /// so the notification stays visible when the window loses focus.
+    pub fn dismiss_on_window_focus_loss(mut self, dismiss: bool) -> Self {
+        self.dismiss_on_window_focus_loss = dismiss;
         self
     }
 
@@ -578,7 +589,10 @@ impl Widget for Overlay {
             }
             return;
         }
-        if self.persistent_open.is_some() && matches!(event, TextEvent::WindowFocusChange(false)) {
+        if self.persistent_open.is_some()
+            && self.dismiss_on_window_focus_loss
+            && matches!(event, TextEvent::WindowFocusChange(false))
+        {
             self.dismiss(ctx);
             return;
         }

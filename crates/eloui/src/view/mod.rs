@@ -23,6 +23,7 @@ mod tag;
 mod text;
 mod text_area;
 mod text_input;
+mod toast;
 mod tooltip;
 
 pub use alert_banner::{
@@ -65,6 +66,10 @@ pub use tag::{TagTheme, TagView, tag};
 pub use text::{TextView, TextViewTheme, text};
 pub use text_area::{TextAreaTheme, TextAreaView, text_area};
 pub use text_input::{TextInputTheme, TextInputView, text_input};
+pub use toast::{
+    DEFAULT_TOAST_DURATION, ToastColors, ToastPosition, ToastTheme, ToastVariant, ToastView,
+    toast,
+};
 pub use tooltip::{
     OverlayAlign, OverlayPlacement, OverlaySide, TooltipTheme, TooltipView, tooltip,
 };

@@ -363,12 +363,10 @@ impl Widget for Tabs {
             button: None | Some(PointerButton::Primary),
             ..
         }) = event
-        {
-            if let Some(index) = self.index_for_target(ctx.target()) {
+            && let Some(index) = self.index_for_target(ctx.target()) {
                 ctx.request_focus();
                 self.request_select(index, ctx);
             }
-        }
     }
 
     fn on_text_event(
@@ -396,11 +394,10 @@ impl Widget for Tabs {
                     self.select_edge(false, ctx);
                 }
             }
-            Key::Character(character) if character == " " => {
-                if self.selected.is_none() {
+            Key::Character(character) if character == " "
+                && self.selected.is_none() => {
                     self.select_edge(false, ctx);
                 }
-            }
             _ => {}
         }
     }

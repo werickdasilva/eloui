@@ -1282,9 +1282,7 @@ impl Menu {
             return;
         };
         if self
-            .enabled_actions()
-            .iter()
-            .any(|candidate| *candidate == index)
+            .enabled_actions().contains(&index)
         {
             ctx.submit_action::<MenuAction>(MenuAction { index });
         }

@@ -570,9 +570,45 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
         button
     }
 
+    /// Creates an icon-like themed button with an explicit accessibility
+    /// label that runs `on_press` and then dismisses the panel.
+    ///
+    /// Used by panels such as toasts whose compact close button displays a
+    /// glyph while exposing a descriptive name to assistive technologies.
+    pub(crate) fn dismiss_icon_button_with<F>(
+        &mut self,
+        glyph: impl Into<ArcStr>,
+        accessibility_label: impl Into<ArcStr>,
+        variant: ButtonVariant,
+        size: ButtonSize,
+        on_press: F,
+    ) -> NewWidget<Button>
+    where
+        F: Fn(&mut State) -> Action + Send + Sync + 'static,
+    {
+        let (button, widget_id) = self.prepare_button_with_label(
+            glyph.into(),
+            Some(accessibility_label.into()),
+            variant,
+            size,
+        );
+        self.register_handler(widget_id, button_handler(on_press, true));
+        button
+    }
+
     fn prepare_button(
         &mut self,
         label: impl Into<ArcStr>,
+        variant: ButtonVariant,
+        size: ButtonSize,
+    ) -> (NewWidget<Button>, WidgetId) {
+        self.prepare_button_with_label(label.into(), None, variant, size)
+    }
+
+    fn prepare_button_with_label(
+        &mut self,
+        label: ArcStr,
+        accessibility_label: Option<ArcStr>,
         variant: ButtonVariant,
         size: ButtonSize,
     ) -> (NewWidget<Button>, WidgetId) {
@@ -603,6 +639,10 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
             button_theme.border_width,
         )
         .focus_ring(focus_ring);
+        let button = match accessibility_label {
+            Some(label) => button.accessibility_label(label),
+            None => button,
+        };
         let mut prepared = button.prepare();
         prepared.properties.insert(size_style.padding());
         let widget_id = prepared.id();

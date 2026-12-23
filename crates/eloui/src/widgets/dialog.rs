@@ -221,7 +221,7 @@ impl Dialog {
     }
 
     fn create_overlay(this: &mut WidgetMut<'_, Self>) {
-        if let Some(overlay) = Self::build_overlay(&mut this.widget) {
+        if let Some(overlay) = Self::build_overlay(this.widget) {
             this.widget.overlay_widget_id = Some(overlay.id());
             this.widget.pending_panel_focus = this.widget.overlay_widget_id;
             this.ctx

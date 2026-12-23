@@ -25,6 +25,7 @@ mod text_area;
 #[cfg(test)]
 mod test_support;
 mod text_input;
+mod toast;
 mod tooltip;
 
 pub use alert_banner::{AlertBanner, AlertBannerColors};
@@ -61,4 +62,5 @@ pub(crate) use text_input::PointerTransparent;
 pub use text_input::{
     ReadOnlyText, TextInput, TextInputAction, TextInputColors, TextInputStateColors,
 };
+pub use toast::{DEFAULT_TOAST_DURATION, Toast, ToastPanelStyle, ToastPosition};
 pub use tooltip::{DEFAULT_TOOLTIP_DELAY, Tooltip, TooltipBubbleStyle};
