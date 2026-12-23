@@ -1069,13 +1069,17 @@ mod tests {
 
             harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::ArrowRight)));
             assert_eq!(
-                harness.pop_action::<SliderMoved>().map(|(action, _)| action),
+                harness
+                    .pop_action::<SliderMoved>()
+                    .map(|(action, _)| action),
                 Some(SliderMoved(60.0))
             );
 
             harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::End)));
             assert_eq!(
-                harness.pop_action::<SliderMoved>().map(|(action, _)| action),
+                harness
+                    .pop_action::<SliderMoved>()
+                    .map(|(action, _)| action),
                 Some(SliderMoved(100.0))
             );
         }

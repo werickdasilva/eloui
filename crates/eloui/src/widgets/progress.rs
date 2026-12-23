@@ -77,10 +77,7 @@ impl Progress {
     /// filled indicator colors.
     pub fn new(shape: ProgressShape, value: f64, colors: ProgressColors) -> Self {
         Self {
-            label: MasonryLabel::new("")
-                .prepare()
-                .erased()
-                .to_pod(),
+            label: MasonryLabel::new("").prepare().erased().to_pod(),
             shape,
             value: value.clamp(0.0, 1.0),
             indeterminate: false,
@@ -272,8 +269,7 @@ impl Progress {
         color: xilem::Color,
         disabled_color: xilem::Color,
     ) {
-        if this.widget.label_color != color || this.widget.label_disabled_color != disabled_color
-        {
+        if this.widget.label_color != color || this.widget.label_disabled_color != disabled_color {
             this.widget.label_color = color;
             this.widget.label_disabled_color = disabled_color;
             Self::sync_label_color_mut(this);
@@ -316,12 +312,7 @@ impl Widget for Progress {
         ctx.register_child(&mut self.label);
     }
 
-    fn update(
-        &mut self,
-        ctx: &mut UpdateCtx<'_>,
-        _props: &mut PropertiesMut<'_>,
-        event: &Update,
-    ) {
+    fn update(&mut self, ctx: &mut UpdateCtx<'_>, _props: &mut PropertiesMut<'_>, event: &Update) {
         match event {
             Update::WidgetAdded => {
                 self.sync_label_color(ctx);
@@ -421,10 +412,9 @@ impl Widget for Progress {
             match self.shape {
                 // The label takes its natural width at the right edge; the
                 // bar keeps the remaining space.
-                ProgressShape::Linear => Size::new(
-                    (size.width - self.label_gap.get()).max(0.0),
-                    size.height,
-                ),
+                ProgressShape::Linear => {
+                    Size::new((size.width - self.label_gap.get()).max(0.0), size.height)
+                }
                 // The label is centered inside the ring, overlaying its
                 // hollow center without consuming layout space.
                 ProgressShape::Circular => size,
@@ -432,8 +422,11 @@ impl Widget for Progress {
         } else {
             Size::ZERO
         };
-        let label_size =
-            ctx.compute_size(&mut self.label, SizeDef::fit(label_space), label_space.into());
+        let label_size = ctx.compute_size(
+            &mut self.label,
+            SizeDef::fit(label_space),
+            label_space.into(),
+        );
         ctx.run_layout(&mut self.label, label_size);
 
         match self.shape {
@@ -536,7 +529,10 @@ impl Progress {
             if visible.width() > 0.0 {
                 let segment_radius = radius.min(visible.width() * 0.5);
                 painter
-                    .fill(visible.to_rounded_rect(segment_radius), self.colors.indicator)
+                    .fill(
+                        visible.to_rounded_rect(segment_radius),
+                        self.colors.indicator,
+                    )
                     .draw();
             }
             return;
@@ -593,7 +589,10 @@ impl Progress {
             let sweep = (0.15 + 0.35 * grow) * std::f64::consts::TAU;
             (start, sweep)
         } else {
-            (-std::f64::consts::FRAC_PI_2, self.value * std::f64::consts::TAU)
+            (
+                -std::f64::consts::FRAC_PI_2,
+                self.value * std::f64::consts::TAU,
+            )
         };
 
         if sweep > 0.0 {

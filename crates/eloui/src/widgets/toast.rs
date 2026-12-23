@@ -348,13 +348,12 @@ impl Toast {
                 .erased(),
             None => content,
         };
-        let mut surface_style =
-            SurfaceStyle::new(widget.panel_style.background)
-                .border(
-                    widget.panel_style.border_color,
-                    widget.panel_style.border_width,
-                )
-                .corner_radius(widget.panel_style.corner_radius);
+        let mut surface_style = SurfaceStyle::new(widget.panel_style.background)
+            .border(
+                widget.panel_style.border_color,
+                widget.panel_style.border_width,
+            )
+            .corner_radius(widget.panel_style.corner_radius);
         if let Some(shadow) = widget.panel_style.shadow {
             surface_style = surface_style.shadow(shadow);
         }
@@ -362,14 +361,9 @@ impl Toast {
             .prepare()
             .with_props(widget.panel_style.padding)
             .erased();
-        let layer = ToastSurface::new(
-            surface,
-            widget.position,
-            widget.margin,
-            widget.max_width,
-        )
-        .prepare()
-        .erased();
+        let layer = ToastSurface::new(surface, widget.position, widget.margin, widget.max_width)
+            .prepare()
+            .erased();
         // A bottom/start placement with a zero-size anchor resolves to the
         // subwindow origin, so the full-window layer covers the window.
         Some(
@@ -542,9 +536,9 @@ impl Widget for ToastSurface {
             (size.height - 2.0 * margin).max(0.0),
         );
         let size_def = match self.max_width {
-            Some(max_width) => SizeDef::fit(available).with_width(LenDef::FitContent(
-                Length::px(max_width.get().max(0.0).min(available.width)),
-            )),
+            Some(max_width) => SizeDef::fit(available).with_width(LenDef::FitContent(Length::px(
+                max_width.get().max(0.0).min(available.width),
+            ))),
             None => SizeDef::fit(available),
         };
         let panel_size = ctx.compute_size(&mut self.panel, size_def, available.into());

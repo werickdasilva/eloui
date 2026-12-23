@@ -109,21 +109,16 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         .gap(Length::px(spacing.sm)),
         text("With icons").variant(TextVariant::TitleMedium),
         flex_row((
-            tag("Rust").icon(
-                icon(Icon::Check)
-                    .size(Length::px(14.0))
-                    .color(icon_color),
-            ),
+            tag("Rust").icon(icon(Icon::Check).size(Length::px(14.0)).color(icon_color)),
             tag("Selected").selected(true).icon(
                 icon(Icon::Star)
                     .size(Length::px(14.0))
                     .color(selected_icon_color),
             ),
-            tag("Closable").closable().on_close(count_click).icon(
-                icon(Icon::Check)
-                    .size(Length::px(14.0))
-                    .color(icon_color),
-            ),
+            tag("Closable")
+                .closable()
+                .on_close(count_click)
+                .icon(icon(Icon::Check).size(Length::px(14.0)).color(icon_color)),
             tag("Disabled").disabled(true).icon(
                 icon(Icon::Check)
                     .size(Length::px(14.0))

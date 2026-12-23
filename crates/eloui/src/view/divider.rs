@@ -249,8 +249,12 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for DividerVi
         element: Mut<'_, Self::Element>,
         app_state: &mut State,
     ) -> MessageResult<Action> {
-        self.inner_view(view_state.thickness)
-            .message(&mut view_state.inner, message, element, app_state)
+        self.inner_view(view_state.thickness).message(
+            &mut view_state.inner,
+            message,
+            element,
+            app_state,
+        )
     }
 }
 

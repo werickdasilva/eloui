@@ -362,8 +362,7 @@ impl Button {
         colors: StatefulButtonColors,
         loading: bool,
     ) -> (SpinnerColors, Duration) {
-        let foreground =
-            Self::state_colors(is_disabled, is_active, is_hovered, colors).foreground;
+        let foreground = Self::state_colors(is_disabled, is_active, is_hovered, colors).foreground;
         (
             SpinnerColors::new(foreground.with_alpha(0.3), foreground),
             if loading {

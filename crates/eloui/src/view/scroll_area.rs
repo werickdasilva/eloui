@@ -288,10 +288,7 @@ where
             ScrollArea::set_max_height(&mut element, self.max_height);
         }
         if self.reserve_scrollbar_gutter != prev.reserve_scrollbar_gutter {
-            ScrollArea::set_reserve_scrollbar_gutter(
-                &mut element,
-                self.reserve_scrollbar_gutter,
-            );
+            ScrollArea::set_reserve_scrollbar_gutter(&mut element, self.reserve_scrollbar_gutter);
         }
 
         let theme = self.resolve_theme(ctx);

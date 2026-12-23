@@ -23,9 +23,9 @@ mod surface;
 mod switch;
 mod tabs;
 mod tag;
-mod text_area;
 #[cfg(test)]
 mod test_support;
+mod text_area;
 mod text_input;
 mod toast;
 mod tooltip;
@@ -39,12 +39,8 @@ pub use checkbox::{Checkbox, CheckboxToggled};
 pub use dialog::Dialog;
 pub use empty_state::EmptyState;
 pub(crate) use focus_ring::{paint_focus_ring, paint_focus_ring_when};
-pub use list_view::{
-    ListItemColors, ListSelectionChanged, ListView, ListViewStyle,
-};
-pub use menu::{
-    Menu, MenuAction, MenuEntry, MenuItemColors, MenuStyle, MenuTriggerColors,
-};
+pub use list_view::{ListItemColors, ListSelectionChanged, ListView, ListViewStyle};
+pub use menu::{Menu, MenuAction, MenuEntry, MenuItemColors, MenuStyle, MenuTriggerColors};
 pub use overlay::{Overlay, OverlayAlign, OverlayPlacement, OverlaySide};
 pub use password_text::PasswordText;
 pub use popover::{Popover, PopoverOptions, PopoverPanelStyle};
@@ -54,8 +50,8 @@ pub use scroll_area::ScrollArea;
 pub(crate) use scroll_area::ScrollAreaStyle;
 pub use selector::{Selector, SelectorChanged, SelectorItemColors, SelectorMenuStyle};
 pub use skeleton::{Skeleton, SkeletonStyle};
-pub use slider::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors};
 pub(crate) use slider::format_value;
+pub use slider::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors};
 pub use spinner::{Spinner, SpinnerColors};
 pub use surface::{Surface, SurfaceStyle};
 pub use switch::{Switch, SwitchToggled};

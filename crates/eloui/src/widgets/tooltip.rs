@@ -599,9 +599,8 @@ mod tests {
         }
 
         fn overlay_attached(harness: &mut TestHarness<Tooltip>) -> bool {
-            harness.edit_root_widget(|widget| {
-                widget.ctx.get_attached_subwindow::<Overlay>().is_some()
-            })
+            harness
+                .edit_root_widget(|widget| widget.ctx.get_attached_subwindow::<Overlay>().is_some())
         }
 
         fn tab(harness: &mut TestHarness<Tooltip>) {
@@ -665,16 +664,9 @@ mod tests {
             widgets::{Button, Flex, Label},
         };
 
-        fn shared_anchor(
-            harness: &mut TestHarness<Flex>,
-            id: WidgetId,
-        ) -> (Option<Point>, Size) {
+        fn shared_anchor(harness: &mut TestHarness<Flex>, id: WidgetId) -> (Option<Point>, Size) {
             harness.edit_widget_with_id(id, |mut widget| {
-                widget
-                    .downcast::<Tooltip>()
-                    .widget
-                    .shared_anchor
-                    .get()
+                widget.downcast::<Tooltip>().widget.shared_anchor.get()
             })
         }
 

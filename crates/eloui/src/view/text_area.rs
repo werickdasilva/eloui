@@ -7,9 +7,7 @@ use crate::{
         Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Spacing, TextStyle, TextTheme,
         TextVariant, ThemeData, focus_ring, resolve_component,
     },
-    widgets::{
-        ReadOnlyText, TextArea as ThemedTextArea, TextAreaColors, TextAreaStateColors,
-    },
+    widgets::{ReadOnlyText, TextArea as ThemedTextArea, TextAreaColors, TextAreaStateColors},
 };
 use xilem::{
     Pod, TextAlign, ViewCtx,
@@ -371,11 +369,7 @@ impl<State: 'static, Action: 'static> TextAreaView<State, Action> {
     }
 
     /// Builds the helper label shown below the field.
-    fn helper_label(
-        text: &ArcStr,
-        color: Color,
-        style: TextStyle,
-    ) -> NewWidget<widgets::Label> {
+    fn helper_label(text: &ArcStr, color: Color, style: TextStyle) -> NewWidget<widgets::Label> {
         let mut props = PropertySet::new();
         props.insert(ContentColor::new(color));
         NewWidget::new(
@@ -409,9 +403,7 @@ pub struct TextAreaViewState {
 
 impl<State: 'static, Action: 'static> ViewMarker for TextAreaView<State, Action> {}
 
-impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
-    for TextAreaView<State, Action>
-{
+impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TextAreaView<State, Action> {
     type Element = Pod<ThemedTextArea>;
     type ViewState = TextAreaViewState;
 
@@ -453,10 +445,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
                 .multiline(true);
             let area_id = inner.area_pod().id();
             ctx.record_action_source(area_id);
-            ThemedTextArea::new_read_only(
-                NewWidget::new(inner).with_props(props),
-                theme.colors,
-            )
+            ThemedTextArea::new_read_only(NewWidget::new(inner).with_props(props), theme.colors)
         } else {
             let input = widgets::TextInput::from_text_area(
                 NewWidget::new(self.editable_area(theme.text_style)).with_props(text_props),
@@ -490,10 +479,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
             pod
         });
 
-        (
-            element,
-            TextAreaViewState { theme, focus_ring },
-        )
+        (element, TextAreaViewState { theme, focus_ring })
     }
 
     fn rebuild(
@@ -687,12 +673,10 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
                             if let Some(truncated) = self.clamp_text(&text) {
                                 ThemedTextArea::reset_text(&mut element, truncated);
                                 match &self.on_change {
-                                    Some(on_change) => {
-                                        MessageResult::Action(on_change(
-                                            app_state,
-                                            truncated.to_string(),
-                                        ))
-                                    }
+                                    Some(on_change) => MessageResult::Action(on_change(
+                                        app_state,
+                                        truncated.to_string(),
+                                    )),
                                     None => MessageResult::Nop,
                                 }
                             } else {

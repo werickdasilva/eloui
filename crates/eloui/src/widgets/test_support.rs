@@ -7,14 +7,14 @@ use xilem::{
     Color,
     masonry::{
         core::{NewWidget, Widget},
-        theme::default_property_set,
         testing::TestHarness,
+        theme::default_property_set,
         widgets::Label,
     },
 };
 
 use crate::widgets::{
-    ButtonStateColors, StatefulButtonColors, SliderStateColors, StatefulSliderColors,
+    ButtonStateColors, SliderStateColors, StatefulButtonColors, StatefulSliderColors,
 };
 
 /// A neutral [`ButtonStateColors`] for tests that don't assert on appearance.

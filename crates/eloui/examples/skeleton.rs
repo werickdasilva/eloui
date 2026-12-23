@@ -48,9 +48,7 @@ fn skeleton_list_row(animated: bool, spacing: Spacing) -> impl WidgetView<AppSta
 
 fn skeleton_card(animated: bool, spacing: Spacing) -> impl WidgetView<AppState> + use<> {
     flex_col((
-        skeleton()
-            .height(Length::px(140.0))
-            .animated(animated),
+        skeleton().height(Length::px(140.0)).animated(animated),
         skeleton()
             .width(Length::px(200.0))
             .height(Length::px(16.0))
@@ -78,8 +76,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         text("eloui Skeleton")
             .variant(TextVariant::DisplaySmall)
             .color_role(ColorRole::Primary),
-        text("Shimmering placeholders shown while content loads.")
-            .variant(TextVariant::BodyLarge),
+        text("Shimmering placeholders shown while content loads.").variant(TextVariant::BodyLarge),
         button(toggle_label).on_press(|state: &mut AppState| {
             let is_dark = state.theme.current().is_dark();
             state.theme.set(if is_dark {

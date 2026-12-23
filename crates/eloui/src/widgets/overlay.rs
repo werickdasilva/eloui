@@ -454,9 +454,7 @@ impl Overlay {
     }
 
     fn is_active(&self) -> bool {
-        self.persistent_open
-            .as_ref()
-            .is_none_or(|open| open.get())
+        self.persistent_open.as_ref().is_none_or(|open| open.get())
     }
 
     fn dismiss(&self, ctx: &mut EventCtx<'_>) {
@@ -609,12 +607,7 @@ impl Widget for Overlay {
         }
     }
 
-    fn update(
-        &mut self,
-        _ctx: &mut UpdateCtx<'_>,
-        _props: &mut PropertiesMut<'_>,
-        event: &Update,
-    ) {
+    fn update(&mut self, _ctx: &mut UpdateCtx<'_>, _props: &mut PropertiesMut<'_>, event: &Update) {
         if matches!(event, Update::WidgetAdded) {
             self.focus_pending = self.focus_on_open && self.is_active();
         }
@@ -896,10 +889,19 @@ mod tests {
         overlay.placement = OverlayPlacement::top().with_flip(true);
         overlay.gap = Length::px(8.0);
 
-        assert_eq!(overlay.side_with_room(Size::new(60.0, 50.0)), OverlaySide::Top);
-        assert_eq!(overlay.side_with_room(Size::new(60.0, 150.0)), OverlaySide::Bottom);
+        assert_eq!(
+            overlay.side_with_room(Size::new(60.0, 50.0)),
+            OverlaySide::Top
+        );
+        assert_eq!(
+            overlay.side_with_room(Size::new(60.0, 150.0)),
+            OverlaySide::Bottom
+        );
         // Fits neither side: bottom has more room, so it wins.
-        assert_eq!(overlay.side_with_room(Size::new(60.0, 600.0)), OverlaySide::Bottom);
+        assert_eq!(
+            overlay.side_with_room(Size::new(60.0, 600.0)),
+            OverlaySide::Bottom
+        );
     }
 
     #[test]
@@ -909,8 +911,14 @@ mod tests {
             .erased();
         let mut overlay = Overlay::new(child, Size::new(100.0, 40.0));
         overlay.placement = OverlayPlacement::top().with_flip(true);
-        assert_eq!(overlay.side_with_room(Size::new(60.0, 9999.0)), OverlaySide::Top);
-        assert_eq!(overlay.clamp_origin(Point::new(20.0, 48.0), Size::new(60.0, 50.0)), Point::new(20.0, 48.0));
+        assert_eq!(
+            overlay.side_with_room(Size::new(60.0, 9999.0)),
+            OverlaySide::Top
+        );
+        assert_eq!(
+            overlay.clamp_origin(Point::new(20.0, 48.0), Size::new(60.0, 50.0)),
+            Point::new(20.0, 48.0)
+        );
     }
 
     #[test]

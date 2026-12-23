@@ -7,9 +7,7 @@
 //! ```
 
 use eloui::theme::{Color, ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{
-    ButtonIconPosition, ButtonSize, button, icon, icon_button, scroll_area, text,
-};
+use eloui::view::{ButtonIconPosition, ButtonSize, button, icon, icon_button, scroll_area, text};
 use eloui_icons::Icon;
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
@@ -138,11 +136,9 @@ fn icon_section(on_primary: Color, on_surface: Color) -> impl WidgetView<AppStat
             .variant(TextVariant::TitleMedium)
             .color_role(ColorRole::Primary),
         flex_row((
-            button("Add").on_press(increment).icon(
-                icon(Icon::Plus)
-                    .size(Length::px(18.0))
-                    .color(on_primary),
-            ),
+            button("Add")
+                .on_press(increment)
+                .icon(icon(Icon::Plus).size(Length::px(18.0)).color(on_primary)),
             button("Next")
                 .on_press(increment)
                 .icon_position(ButtonIconPosition::Right)
@@ -151,11 +147,10 @@ fn icon_section(on_primary: Color, on_surface: Color) -> impl WidgetView<AppStat
                         .size(Length::px(18.0))
                         .color(on_primary),
                 ),
-            button("Done").on_press(increment).outline().icon(
-                icon(Icon::Check)
-                    .size(Length::px(18.0))
-                    .color(on_surface),
-            ),
+            button("Done")
+                .on_press(increment)
+                .outline()
+                .icon(icon(Icon::Check).size(Length::px(18.0)).color(on_surface)),
         ))
         .gap(Length::px(8.0)),
         text("Icon buttons show only an icon and need an accessibility label.")

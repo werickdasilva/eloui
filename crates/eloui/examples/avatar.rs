@@ -8,8 +8,8 @@
 
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
 use eloui::view::{
-    AvatarColors, AvatarSize, AvatarStatus, AvatarTheme, avatar, avatar_group, button,
-    scroll_area, text,
+    AvatarColors, AvatarSize, AvatarStatus, AvatarTheme, avatar, avatar_group, button, scroll_area,
+    text,
 };
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
@@ -133,9 +133,13 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         .gap(Length::px(spacing.sm)),
         text("Status indicators").variant(TextVariant::TitleMedium),
         flex_row((
-            avatar("ON").size(AvatarSize::Small).status(Some(AvatarStatus::Online)),
+            avatar("ON")
+                .size(AvatarSize::Small)
+                .status(Some(AvatarStatus::Online)),
             avatar("AW").status(Some(AvatarStatus::Away)),
-            avatar("BS").size(AvatarSize::Large).status(Some(AvatarStatus::Busy)),
+            avatar("BS")
+                .size(AvatarSize::Large)
+                .status(Some(AvatarStatus::Busy)),
             avatar("OF").status(Some(AvatarStatus::Offline)),
             avatar("NO"),
         ))

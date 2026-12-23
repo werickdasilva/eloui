@@ -6,17 +6,15 @@ use xilem::masonry::{
     core::{
         AccessCtx, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction,
         PaintCtx, PointerButton, PointerButtonEvent, PointerEvent, PropertiesMut, PropertiesRef,
-        QueryCtx, RegisterCtx, StyleProperty, Update, UpdateCtx, Widget, WidgetId, WidgetMut,
-        WidgetPod, Property,
+        Property, QueryCtx, RegisterCtx, StyleProperty, Update, UpdateCtx, Widget, WidgetId,
+        WidgetMut, WidgetPod,
     },
     imaging::Painter,
     kurbo::{Axis, Point, Rect, Size, Stroke},
     layout::{LayoutSize, LenReq, Length, SizeDef},
     parley::LineHeight,
     properties::{LineBreaking, Padding},
-    widgets::{
-        InsertNewline, Label, TextArea as MasonryTextArea, TextInput as MasonryTextInput,
-    },
+    widgets::{InsertNewline, Label, TextArea as MasonryTextArea, TextInput as MasonryTextInput},
 };
 
 use crate::theme::{FocusRing, TextStyle};
@@ -347,10 +345,7 @@ impl TextArea {
     }
 
     /// Inserts a property on the inner text area.
-    pub fn insert_area_prop<P: Property>(
-        this: &mut WidgetMut<'_, Self>,
-        prop: P,
-    ) -> Option<P> {
+    pub fn insert_area_prop<P: Property>(this: &mut WidgetMut<'_, Self>, prop: P) -> Option<P> {
         let read_only = this.widget.read_only;
         let mut input = this.ctx.get_mut(&mut this.widget.input);
         if read_only {
@@ -367,7 +362,10 @@ impl TextArea {
     /// Updates the placeholder text shown while the field is empty.
     ///
     /// Read-only text areas do not draw a placeholder.
-    pub fn set_placeholder(this: &mut WidgetMut<'_, Self>, placeholder: impl Into<xilem::masonry::core::ArcStr>) {
+    pub fn set_placeholder(
+        this: &mut WidgetMut<'_, Self>,
+        placeholder: impl Into<xilem::masonry::core::ArcStr>,
+    ) {
         if this.widget.read_only {
             return;
         }
@@ -485,12 +483,7 @@ impl Widget for TextArea {
         }
     }
 
-    fn update(
-        &mut self,
-        ctx: &mut UpdateCtx<'_>,
-        _props: &mut PropertiesMut<'_>,
-        event: &Update,
-    ) {
+    fn update(&mut self, ctx: &mut UpdateCtx<'_>, _props: &mut PropertiesMut<'_>, event: &Update) {
         match event {
             Update::WidgetAdded => {
                 if let Some(style) = self.placeholder_style
@@ -741,13 +734,11 @@ mod tests {
     }
 
     fn editable_area(text: &str) -> TextArea {
-        let input = MasonryTextInput::from_text_area(
-            NewWidget::new(
-                MasonryTextArea::new_editable(text)
-                    .with_insert_newline(InsertNewline::OnEnter)
-                    .with_text_alignment(TextAlign::Start),
-            ),
-        )
+        let input = MasonryTextInput::from_text_area(NewWidget::new(
+            MasonryTextArea::new_editable(text)
+                .with_insert_newline(InsertNewline::OnEnter)
+                .with_text_alignment(TextAlign::Start),
+        ))
         .with_clip(true)
         .with_text_alignment(TextAlign::Start);
         TextArea::new(NewWidget::new(input), test_colors())
@@ -801,7 +792,10 @@ mod tests {
             TextArea::set_helper(&mut area, None);
             assert!(area.widget.helper.is_none());
             assert_eq!(area.widget.children_ids().len(), 1);
-            TextArea::set_helper(&mut area, Some(NewWidget::new(Label::new("other")).erased()));
+            TextArea::set_helper(
+                &mut area,
+                Some(NewWidget::new(Label::new("other")).erased()),
+            );
             assert_eq!(area.widget.children_ids().len(), 2);
         });
     }
@@ -825,7 +819,11 @@ mod tests {
             widgets::TextAction,
         };
 
-        fn focus_and_key(harness: &mut xilem::masonry::testing::TestHarness<TextArea>, key: Key, modifiers: Modifiers) {
+        fn focus_and_key(
+            harness: &mut xilem::masonry::testing::TestHarness<TextArea>,
+            key: Key,
+            modifiers: Modifiers,
+        ) {
             let tag = harness.root_tag();
             harness.mouse_move_to_unchecked(tag);
             harness.mouse_button_press(Some(PointerButton::Primary));
@@ -863,21 +861,21 @@ mod tests {
 
         #[test]
         fn submit_on_shift_enter_emits_entered_for_plain_enter() {
-            let input = MasonryTextInput::from_text_area(
-                NewWidget::new(
-                    MasonryTextArea::new_editable("hello")
-                        .with_insert_newline(InsertNewline::OnShiftEnter)
-                        .with_text_alignment(TextAlign::Start),
-                ),
-            )
+            let input = MasonryTextInput::from_text_area(NewWidget::new(
+                MasonryTextArea::new_editable("hello")
+                    .with_insert_newline(InsertNewline::OnShiftEnter)
+                    .with_text_alignment(TextAlign::Start),
+            ))
             .with_clip(true)
             .with_text_alignment(TextAlign::Start);
-            let mut harness = test_support::harness(TextArea::new(
-                NewWidget::new(input),
-                test_colors(),
-            ));
+            let mut harness =
+                test_support::harness(TextArea::new(NewWidget::new(input), test_colors()));
 
-            focus_and_key(&mut harness, Key::Named(NamedKey::Enter), Modifiers::default());
+            focus_and_key(
+                &mut harness,
+                Key::Named(NamedKey::Enter),
+                Modifiers::default(),
+            );
             let (action, _) = harness.pop_action::<TextAction>().expect("entered action");
             assert_eq!(action, TextAction::Entered("hello".into()));
 

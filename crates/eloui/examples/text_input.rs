@@ -59,11 +59,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         text("Search").variant(TextVariant::LabelMedium),
         text_input(state.search.clone())
             .placeholder("Search components...")
-            .prefix_icon(
-                icon(Icon::Search)
-                    .size(Length::px(18.0))
-                    .color(icon_color),
-            )
+            .prefix_icon(icon(Icon::Search).size(Length::px(18.0)).color(icon_color))
             .clearable()
             .on_change(|state: &mut AppState, value| {
                 state.search = value;
@@ -95,11 +91,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         text("Handle").variant(TextVariant::LabelMedium),
         text_input(state.handle.clone())
             .placeholder("your-handle")
-            .suffix_icon(
-                icon(Icon::Check)
-                    .size(Length::px(18.0))
-                    .color(icon_color),
-            )
+            .suffix_icon(icon(Icon::Check).size(Length::px(18.0)).color(icon_color))
             .clearable()
             .on_change(|state: &mut AppState, value| {
                 state.handle = value;

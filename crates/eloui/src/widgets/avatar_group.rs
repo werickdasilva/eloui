@@ -81,7 +81,11 @@ impl CollectionWidget<()> for AvatarGroup {
     }
 
     /// Appends a child widget to the collection.
-    fn add(this: &mut WidgetMut<'_, Self>, child: NewWidget<impl Widget + ?Sized>, _: impl Into<()>) {
+    fn add(
+        this: &mut WidgetMut<'_, Self>,
+        child: NewWidget<impl Widget + ?Sized>,
+        _: impl Into<()>,
+    ) {
         this.widget.children.push(child.erased().to_pod());
         this.ctx.children_changed();
     }
@@ -91,7 +95,12 @@ impl CollectionWidget<()> for AvatarGroup {
     /// # Panics
     ///
     /// Panics if `idx` is larger than the number of children.
-    fn insert(this: &mut WidgetMut<'_, Self>, idx: usize, child: NewWidget<impl Widget + ?Sized>, _: impl Into<()>) {
+    fn insert(
+        this: &mut WidgetMut<'_, Self>,
+        idx: usize,
+        child: NewWidget<impl Widget + ?Sized>,
+        _: impl Into<()>,
+    ) {
         this.widget.children.insert(idx, child.erased().to_pod());
         this.ctx.children_changed();
     }
@@ -101,7 +110,12 @@ impl CollectionWidget<()> for AvatarGroup {
     /// # Panics
     ///
     /// Panics if `idx` is out of bounds.
-    fn set(this: &mut WidgetMut<'_, Self>, idx: usize, child: NewWidget<impl Widget + ?Sized>, _: impl Into<()>) {
+    fn set(
+        this: &mut WidgetMut<'_, Self>,
+        idx: usize,
+        child: NewWidget<impl Widget + ?Sized>,
+        _: impl Into<()>,
+    ) {
         let new_child = child.erased().to_pod();
         let old_child = std::mem::replace(&mut this.widget.children[idx], new_child);
         this.ctx.remove_child(old_child);
@@ -163,13 +177,8 @@ impl Widget for AvatarGroup {
                 // child widths minus the overlap between each pair.
                 let mut total = 0.0f64;
                 for (i, child) in self.children.iter_mut().enumerate() {
-                    let child_length = ctx.compute_length(
-                        child,
-                        auto_length,
-                        context_size,
-                        axis,
-                        cross_length,
-                    );
+                    let child_length =
+                        ctx.compute_length(child, auto_length, context_size, axis, cross_length);
                     total += child_length.get();
                     if i > 0 {
                         total -= self.overlap.get();
@@ -180,13 +189,8 @@ impl Widget for AvatarGroup {
             Axis::Vertical => {
                 let mut height = Length::ZERO;
                 for child in &mut self.children {
-                    let child_length = ctx.compute_length(
-                        child,
-                        auto_length,
-                        context_size,
-                        axis,
-                        cross_length,
-                    );
+                    let child_length =
+                        ctx.compute_length(child, auto_length, context_size, axis, cross_length);
                     height = height.max(child_length);
                 }
                 height
@@ -238,10 +242,7 @@ impl Widget for AvatarGroup {
     }
 
     fn children_ids(&self) -> ChildrenIds {
-        self.children
-            .iter()
-            .map(|child| child.id())
-            .collect()
+        self.children.iter().map(|child| child.id()).collect()
     }
 
     fn accessibility_role(&self) -> Role {

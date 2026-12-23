@@ -14,10 +14,7 @@ use xilem::{
     Pod, ViewCtx,
     core::{MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker},
     masonry::{
-        core::ArcStr,
-        layout::Length,
-        parley::LineHeight,
-        widgets::Flex as FlexWidget,
+        core::ArcStr, layout::Length, parley::LineHeight, widgets::Flex as FlexWidget,
         widgets::Label as MasonryLabel,
     },
     style::Style,
@@ -362,8 +359,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for RadioView
     }
 }
 
-type RadioGroupCallback<State, Action, V> =
-    Arc<dyn Fn(&mut State, V) -> Action + Send + Sync>;
+type RadioGroupCallback<State, Action, V> = Arc<dyn Fn(&mut State, V) -> Action + Send + Sync>;
 
 /// The flex view produced by [`RadioGroupView`].
 type GroupFlex<State, Action> = Flex<Vec<AnyFlexChild<State, Action>>, State, Action>;
@@ -511,11 +507,7 @@ impl<State: 'static, Action: 'static, V: Clone + PartialEq + Send + Sync + 'stat
     type Element = Pod<FlexWidget>;
     type ViewState = RadioGroupViewState<State, Action>;
 
-    fn build(
-        &self,
-        ctx: &mut ViewCtx,
-        app_state: &mut State,
-    ) -> (Self::Element, Self::ViewState) {
+    fn build(&self, ctx: &mut ViewCtx, app_state: &mut State) -> (Self::Element, Self::ViewState) {
         let gap = self.resolve_gap(ctx);
         let (element, inner) = self.content_view(gap).build(ctx, app_state);
         (element, RadioGroupViewState { gap, inner })
@@ -553,8 +545,12 @@ impl<State: 'static, Action: 'static, V: Clone + PartialEq + Send + Sync + 'stat
         element: Mut<'_, Self::Element>,
         app_state: &mut State,
     ) -> MessageResult<Action> {
-        self.content_view(view_state.gap)
-            .message(&mut view_state.inner, message_ctx, element, app_state)
+        self.content_view(view_state.gap).message(
+            &mut view_state.inner,
+            message_ctx,
+            element,
+            app_state,
+        )
     }
 }
 
@@ -617,12 +613,10 @@ mod tests {
 
     #[test]
     fn radio_group_builder_preserves_values() {
-        let view: RadioGroupView<(), (), i32> = radio_group(
-            2,
-            [(1, "One"), (2, "Two"), (3, "Three")],
-        )
-        .disabled(true)
-        .gap(Length::px(12.0));
+        let view: RadioGroupView<(), (), i32> =
+            radio_group(2, [(1, "One"), (2, "Two"), (3, "Three")])
+                .disabled(true)
+                .gap(Length::px(12.0));
 
         assert_eq!(view.selected, 2);
         assert_eq!(view.options.len(), 3);

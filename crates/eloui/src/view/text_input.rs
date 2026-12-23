@@ -381,11 +381,7 @@ impl<State: 'static, Action: 'static> TextInputView<State, Action> {
     }
 
     /// Builds the helper label shown below the field.
-    fn helper_label(
-        text: &ArcStr,
-        color: Color,
-        style: TextStyle,
-    ) -> NewWidget<widgets::Label> {
+    fn helper_label(text: &ArcStr, color: Color, style: TextStyle) -> NewWidget<widgets::Label> {
         let mut props = PropertySet::new();
         props.insert(ContentColor::new(color));
         NewWidget::new(
@@ -555,15 +551,11 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
             ThemedTextInput::new_password(input, theme.colors)
         } else if self.read_only {
             let area = self.read_only_area(theme.text_style);
-            let inner =
-                ReadOnlyText::from_text_area(NewWidget::new(area).with_props(text_props))
-                    .clip(true);
+            let inner = ReadOnlyText::from_text_area(NewWidget::new(area).with_props(text_props))
+                .clip(true);
             let area_id = inner.area_pod().id();
             ctx.record_action_source(area_id);
-            ThemedTextInput::new_read_only(
-                NewWidget::new(inner).with_props(props),
-                theme.colors,
-            )
+            ThemedTextInput::new_read_only(NewWidget::new(inner).with_props(props), theme.colors)
         } else {
             let input = widgets::TextInput::from_text_area(
                 NewWidget::new(self.text_area(theme.text_style)).with_props(text_props),
@@ -651,8 +643,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         if self.disabled != prev.disabled {
             ThemedTextInput::set_disabled(&mut element, self.disabled);
         }
-        let inner_changed =
-            self.read_only != prev.read_only || self.password != prev.password;
+        let inner_changed = self.read_only != prev.read_only || self.password != prev.password;
         if inner_changed {
             // The inner text widget is swapped; its id changes, so action
             // routing must be re-registered and styling re-applied below.
@@ -968,12 +959,10 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
                             if let Some(truncated) = self.clamp_text(&text) {
                                 ThemedTextInput::reset_text(&mut element, truncated);
                                 match &self.on_change {
-                                    Some(on_change) => {
-                                        MessageResult::Action(on_change(
-                                            app_state,
-                                            truncated.to_string(),
-                                        ))
-                                    }
+                                    Some(on_change) => MessageResult::Action(on_change(
+                                        app_state,
+                                        truncated.to_string(),
+                                    )),
                                     None => MessageResult::Nop,
                                 }
                             } else {
@@ -1109,8 +1098,9 @@ mod tests {
 
     #[test]
     fn helper_and_error_text_builders_preserve_values() {
-        let view: TextInputView<(), ()> =
-            text_input("query").helper_text("hint").error_text("invalid");
+        let view: TextInputView<(), ()> = text_input("query")
+            .helper_text("hint")
+            .error_text("invalid");
         assert_eq!(view.helper_text.as_deref(), Some("hint"));
         assert_eq!(view.error_text.as_deref(), Some("invalid"));
     }
@@ -1134,8 +1124,7 @@ mod tests {
         assert_eq!(color, theme.error_color);
 
         // Without error text the helper remains visible in the error state.
-        let view: TextInputView<(), ()> =
-            text_input("query").helper_text("hint").error(true);
+        let view: TextInputView<(), ()> = text_input("query").helper_text("hint").error(true);
         let (text, color) = view.effective_helper(&theme).unwrap();
         assert_eq!(&*text, "hint");
         assert_eq!(color, theme.helper_color);
@@ -1197,8 +1186,10 @@ mod tests {
             MessageResult::Nop
         ));
 
-        let read_only: TextInputView<String, ()> =
-            text_input("query").clearable().read_only(true);
-        assert!(matches!(read_only.clear_action(&mut state), MessageResult::Nop));
+        let read_only: TextInputView<String, ()> = text_input("query").clearable().read_only(true);
+        assert!(matches!(
+            read_only.clear_action(&mut state),
+            MessageResult::Nop
+        ));
     }
 }

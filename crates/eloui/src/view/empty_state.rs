@@ -177,12 +177,8 @@ impl<State: 'static, Action: 'static> EmptyStateView<State, Action> {
     ) -> impl WidgetView<State, Action> + use<'_, State, Action> {
         let mut texts: Vec<AnyFlexChild<State, Action>> = Vec::with_capacity(2);
         texts.push(
-            styled_label::<State, Action>(
-                self.title.clone(),
-                theme.title_style,
-                theme.title_color,
-            )
-            .into_any_flex(),
+            styled_label::<State, Action>(self.title.clone(), theme.title_style, theme.title_color)
+                .into_any_flex(),
         );
         if let Some(description) = &self.description {
             texts.push(
@@ -232,8 +228,8 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
         let content_view = self.content_view(&theme);
         let (content_element, content_state) = content_view.build(ctx, app_state);
 
-        let widget = LowLevelEmptyState::new(content_element.new_widget.erased())
-            .max_width(theme.max_width);
+        let widget =
+            LowLevelEmptyState::new(content_element.new_widget.erased()).max_width(theme.max_width);
         let mut pod = ctx.create_pod(widget);
         pod.new_widget.properties.insert(theme.padding);
         (
@@ -313,8 +309,14 @@ mod tests {
         let theme = EmptyStateTheme::default();
         assert_eq!(theme.title_color, scheme.on_surface);
         assert_eq!(theme.description_color, scheme.on_surface_variant);
-        assert_eq!(theme.title_style, text_theme.style(TextVariant::TitleMedium));
-        assert_eq!(theme.description_style, text_theme.style(TextVariant::BodyMedium));
+        assert_eq!(
+            theme.title_style,
+            text_theme.style(TextVariant::TitleMedium)
+        );
+        assert_eq!(
+            theme.description_style,
+            text_theme.style(TextVariant::BodyMedium)
+        );
         assert_eq!(theme.gap, Length::px(spacing.lg));
         assert_eq!(theme.content_gap, Length::px(spacing.xs));
         assert_eq!(theme.padding, Padding::all(Length::px(spacing.xl)));
@@ -332,9 +334,15 @@ mod tests {
         let data = ThemeData::dark().with_spacing(spacing);
         let theme = EmptyStateTheme::from_theme_data(&data);
         assert_eq!(theme.title_color, data.color(ColorRole::OnSurface));
-        assert_eq!(theme.description_color, data.color(ColorRole::OnSurfaceVariant));
+        assert_eq!(
+            theme.description_color,
+            data.color(ColorRole::OnSurfaceVariant)
+        );
         assert_eq!(theme.title_style, data.text_style(TextVariant::TitleMedium));
-        assert_eq!(theme.description_style, data.text_style(TextVariant::BodyMedium));
+        assert_eq!(
+            theme.description_style,
+            data.text_style(TextVariant::BodyMedium)
+        );
         assert_eq!(theme.gap, Length::px(20.0));
         assert_eq!(theme.content_gap, Length::px(6.0));
         assert_eq!(theme.padding, Padding::all(Length::px(32.0)));
@@ -359,9 +367,15 @@ mod tests {
                 ..EmptyStateTheme::default()
             });
         assert_eq!(view.title.as_ref(), "No results");
-        assert_eq!(view.description.as_deref(), Some("Try a different search term."));
+        assert_eq!(
+            view.description.as_deref(),
+            Some("Try a different search term.")
+        );
         assert!(view.icon.is_some());
         assert!(view.action.is_some());
-        assert_eq!(view.theme.as_ref().unwrap().max_width, Some(Length::px(280.0)));
+        assert_eq!(
+            view.theme.as_ref().unwrap().max_width,
+            Some(Length::px(280.0))
+        );
     }
 }

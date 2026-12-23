@@ -488,8 +488,7 @@ impl Widget for Switch {
             let thumb_size = self.thumb_size.get();
             let thumb_inset = (track_height - thumb_size) * 0.5;
             let travel = track_width - thumb_size - 2.0 * thumb_inset;
-            let thumb_x =
-                track_rect.x0 + thumb_inset + self.thumb_position.value() as f64 * travel;
+            let thumb_x = track_rect.x0 + thumb_inset + self.thumb_position.value() as f64 * travel;
             let thumb_y = track_rect.y0 + thumb_inset;
             let thumb = Circle::new(
                 Point::new(thumb_x + thumb_size * 0.5, thumb_y + thumb_size * 0.5),
@@ -602,7 +601,9 @@ mod tests {
 
         harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
         assert_eq!(
-            harness.pop_action::<SwitchToggled>().map(|(action, _)| action),
+            harness
+                .pop_action::<SwitchToggled>()
+                .map(|(action, _)| action),
             Some(SwitchToggled(true))
         );
     }

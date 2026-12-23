@@ -102,7 +102,8 @@ impl Widget for EmptyState {
     fn layout(&mut self, ctx: &mut LayoutCtx<'_>, _props: &PropertiesRef<'_>, size: Size) {
         let content_width = self.content_width(size.width);
         let available = Size::new(content_width, size.height);
-        let child_size = ctx.compute_size(&mut self.child, SizeDef::fit(available), available.into());
+        let child_size =
+            ctx.compute_size(&mut self.child, SizeDef::fit(available), available.into());
         ctx.run_layout(&mut self.child, child_size);
         let origin = Point::new(
             ((size.width - child_size.width) / 2.0).max(0.0),
@@ -145,8 +146,8 @@ mod tests {
 
     #[test]
     fn max_width_builder_and_setter_update_value() {
-        let widget = EmptyState::new(Label::new("empty").prepare().erased())
-            .max_width(Length::px(320.0));
+        let widget =
+            EmptyState::new(Label::new("empty").prepare().erased()).max_width(Length::px(320.0));
         assert_eq!(widget.max_width, Some(Length::px(320.0)));
 
         let mut harness = test_support::harness(widget);
@@ -158,9 +159,8 @@ mod tests {
 
     #[test]
     fn set_child_replaces_content() {
-        let mut harness = test_support::harness(EmptyState::new(
-            Label::new("first").prepare().erased(),
-        ));
+        let mut harness =
+            test_support::harness(EmptyState::new(Label::new("first").prepare().erased()));
         harness.edit_root_widget(|mut widget| {
             EmptyState::set_child(&mut widget, Label::new("second").prepare().erased());
         });
@@ -169,9 +169,8 @@ mod tests {
 
     #[test]
     fn container_fills_offered_space_and_keeps_child() {
-        let mut harness = test_support::harness(EmptyState::new(
-            Label::new("centered").prepare().erased(),
-        ));
+        let mut harness =
+            test_support::harness(EmptyState::new(Label::new("centered").prepare().erased()));
         harness.render();
         harness.edit_root_widget(|widget| {
             let size = widget.ctx.border_box().size();

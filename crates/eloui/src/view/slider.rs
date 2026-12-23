@@ -506,8 +506,7 @@ mod tests {
         let plain: SliderView<(), ()> = slider(42.0).label("Volume");
         assert_eq!(&*plain.display_text(), "Volume");
 
-        let with_value: SliderView<(), ()> =
-            slider(42.0).label("Volume").show_value(true);
+        let with_value: SliderView<(), ()> = slider(42.0).label("Volume").show_value(true);
         assert_eq!(&*with_value.display_text(), "Volume: 42");
 
         // Without a label the value stands alone and still counts as label

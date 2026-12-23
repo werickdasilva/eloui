@@ -6,8 +6,8 @@ use xilem::masonry::{
     core::{
         AccessCtx, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction,
         PaintCtx, PointerButton, PointerButtonEvent, PointerEvent, PropertiesMut, PropertiesRef,
-        QueryCtx, RegisterCtx, StyleProperty, Update, UpdateCtx, Widget, WidgetId, WidgetMut,
-        WidgetPod, Property,
+        Property, QueryCtx, RegisterCtx, StyleProperty, Update, UpdateCtx, Widget, WidgetId,
+        WidgetMut, WidgetPod,
     },
     imaging::Painter,
     kurbo::{Axis, BezPath, Cap, Point, Rect, Size, Stroke},
@@ -210,7 +210,9 @@ impl ReadOnlyText {
     }
 
     /// Returns a mutable reference to the inner text area.
-    pub fn area_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, MasonryTextArea<false>> {
+    pub fn area_mut<'t>(
+        this: &'t mut WidgetMut<'_, Self>,
+    ) -> WidgetMut<'t, MasonryTextArea<false>> {
         this.ctx.get_mut(&mut this.widget.area)
     }
 }
@@ -234,7 +236,13 @@ impl Widget for ReadOnlyText {
             LenReq::MaxContent | LenReq::MinContent => {
                 let auto_length = len_req.into();
                 let context_size = LayoutSize::maybe(axis.cross(), cross_length);
-                ctx.compute_length(&mut self.area, auto_length, context_size, axis, cross_length)
+                ctx.compute_length(
+                    &mut self.area,
+                    auto_length,
+                    context_size,
+                    axis,
+                    cross_length,
+                )
             }
             LenReq::FitContent(space) => space,
         }
@@ -746,10 +754,7 @@ impl TextInput {
     }
 
     /// Inserts a property on the inner text area.
-    pub fn insert_area_prop<P: Property>(
-        this: &mut WidgetMut<'_, Self>,
-        prop: P,
-    ) -> Option<P> {
+    pub fn insert_area_prop<P: Property>(this: &mut WidgetMut<'_, Self>, prop: P) -> Option<P> {
         let kind = this.widget.kind();
         let mut input = this.ctx.get_mut(&mut this.widget.input);
         match kind {
@@ -1058,7 +1063,10 @@ impl Widget for TextInput {
                     helper,
                     Point::new(0.0, size.height - helper_height + bottom_inset),
                 );
-                ((size.height - helper_gap - helper_height).max(0.0), helper_height)
+                (
+                    (size.height - helper_gap - helper_height).max(0.0),
+                    helper_height,
+                )
             }
             None => (size.height, 0.0),
         };
@@ -1316,11 +1324,8 @@ mod tests {
 
     #[test]
     fn helper_builder_and_setter_manage_child() {
-        let input = TextInput::new(
-            NewWidget::new(MasonryTextInput::new("")),
-            test_colors(),
-        )
-        .helper(NewWidget::new(Label::new("hint")).erased());
+        let input = TextInput::new(NewWidget::new(MasonryTextInput::new("")), test_colors())
+            .helper(NewWidget::new(Label::new("hint")).erased());
         assert_eq!(input.children_ids().len(), 2);
         assert!(input.helper.is_some());
 
@@ -1351,7 +1356,10 @@ mod tests {
         };
 
         fn editable_input() -> TextInput {
-            TextInput::new(NewWidget::new(MasonryTextInput::new("hello")), test_colors())
+            TextInput::new(
+                NewWidget::new(MasonryTextInput::new("hello")),
+                test_colors(),
+            )
         }
 
         #[test]
@@ -1388,10 +1396,7 @@ mod tests {
         }
 
         fn password_input() -> TextInput {
-            TextInput::new_password(
-                NewWidget::new(PasswordText::new("s3cret")),
-                test_colors(),
-            )
+            TextInput::new_password(NewWidget::new(PasswordText::new("s3cret")), test_colors())
         }
 
         #[test]

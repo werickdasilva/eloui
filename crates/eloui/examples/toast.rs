@@ -7,9 +7,7 @@
 //! ```
 
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
-use eloui::view::{
-    ButtonSize, ToastTheme, ToastVariant, button, scroll_area, text, toast,
-};
+use eloui::view::{ButtonSize, ToastTheme, ToastVariant, button, scroll_area, text, toast};
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
@@ -69,45 +67,34 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         }),
         text("Variants").variant(TextVariant::TitleMedium),
         flex_col((
-            button("Default toast")
-                .secondary()
-                .on_press(show_toast(
-                    ToastVariant::Default,
-                    "File saved",
-                    "Your changes were written to disk.",
-                )),
-            button("Info toast")
-                .secondary()
-                .on_press(show_toast(
-                    ToastVariant::Info,
-                    "New version available",
-                    "Version 2.1 is ready to install.",
-                )),
-            button("Success toast")
-                .secondary()
-                .on_press(show_toast(
-                    ToastVariant::Success,
-                    "Upload complete",
-                    "All 12 files were uploaded successfully.",
-                )),
-            button("Warning toast")
-                .secondary()
-                .on_press(show_toast(
-                    ToastVariant::Warning,
-                    "Storage almost full",
-                    "You are using 92% of your available space.",
-                )),
-            button("Danger toast")
-                .secondary()
-                .on_press(show_toast(
-                    ToastVariant::Danger,
-                    "Sync failed",
-                    "Could not reach the server. Check your connection.",
-                )),
+            button("Default toast").secondary().on_press(show_toast(
+                ToastVariant::Default,
+                "File saved",
+                "Your changes were written to disk.",
+            )),
+            button("Info toast").secondary().on_press(show_toast(
+                ToastVariant::Info,
+                "New version available",
+                "Version 2.1 is ready to install.",
+            )),
+            button("Success toast").secondary().on_press(show_toast(
+                ToastVariant::Success,
+                "Upload complete",
+                "All 12 files were uploaded successfully.",
+            )),
+            button("Warning toast").secondary().on_press(show_toast(
+                ToastVariant::Warning,
+                "Storage almost full",
+                "You are using 92% of your available space.",
+            )),
+            button("Danger toast").secondary().on_press(show_toast(
+                ToastVariant::Danger,
+                "Sync failed",
+                "Could not reach the server. Check your connection.",
+            )),
         ))
         .gap(Length::px(spacing.xs)),
-        text("Behavior")
-            .variant(TextVariant::TitleMedium),
+        text("Behavior").variant(TextVariant::TitleMedium),
         text(
             "Toasts auto-dismiss after a few seconds, show a dismiss button, \
              and can carry a trailing action. The page below stays interactive \
@@ -126,8 +113,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
                     persistent: false,
                 });
             }),
-        text("Persistent toast")
-            .variant(TextVariant::TitleMedium),
+        text("Persistent toast").variant(TextVariant::TitleMedium),
         text("A per-instance theme can disable auto-dismiss and move the panel.")
             .variant(TextVariant::BodyMedium),
         button("Persistent toast (top start)")
@@ -196,10 +182,7 @@ fn main() -> Result<(), EventLoopError> {
     let base_color = theme.current().color(ColorRole::Surface);
 
     let app = Xilem::new_simple(
-        AppState {
-            theme,
-            toast: None,
-        },
+        AppState { theme, toast: None },
         app_logic,
         WindowOptions::new("eloui toast example")
             .with_initial_inner_size(LogicalSize::new(720.0, 860.0)),

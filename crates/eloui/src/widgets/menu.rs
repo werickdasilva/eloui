@@ -1281,9 +1281,7 @@ impl Menu {
             self.close_menu(ctx);
             return;
         };
-        if self
-            .enabled_actions().contains(&index)
-        {
+        if self.enabled_actions().contains(&index) {
             ctx.submit_action::<MenuAction>(MenuAction { index });
         }
         self.close_menu(ctx);

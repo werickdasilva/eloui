@@ -32,26 +32,22 @@ pub use alert_banner::{
     AlertBannerColors, AlertBannerTheme, AlertBannerVariant, AlertBannerView, alert_banner,
 };
 pub use avatar::{
-    AvatarColors, AvatarSize, AvatarSizeStyle, AvatarStatus, AvatarStatusColors, AvatarTheme,
-    AvatarGroupView, AvatarView, avatar, avatar_group,
+    AvatarColors, AvatarGroupView, AvatarSize, AvatarSizeStyle, AvatarStatus, AvatarStatusColors,
+    AvatarTheme, AvatarView, avatar, avatar_group,
 };
 pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge, badge_dot};
 pub use button::{
-    ButtonIconPosition, ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView, button,
-    icon_button,
+    ButtonIconPosition, ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView,
+    button, icon_button,
 };
 pub use card::{CardTheme, CardVariant, CardView, SurfaceStyle, card};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
-pub use dialog::{
-    DialogPanelBuilder, DialogTheme, DialogView, dialog, dialog_with,
-};
+pub use dialog::{DialogPanelBuilder, DialogTheme, DialogView, dialog, dialog_with};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
 pub use empty_state::{EmptyStateTheme, EmptyStateView, empty_state};
 pub use icon::{IconView, icon};
 pub use list_view::{ListViewTheme, ListViewView, list_view};
-pub use menu::{
-    MenuEntry, MenuTheme, MenuView, menu, menu_item, menu_separator,
-};
+pub use menu::{MenuEntry, MenuTheme, MenuView, menu, menu_item, menu_separator};
 pub use popover::{
     PanelControls, PopoverPanelBuilder, PopoverTheme, PopoverView, popover, popover_with,
 };
@@ -71,8 +67,7 @@ pub use text::{TextView, TextViewTheme, text};
 pub use text_area::{TextAreaTheme, TextAreaView, text_area};
 pub use text_input::{TextInputTheme, TextInputView, text_input};
 pub use toast::{
-    DEFAULT_TOAST_DURATION, ToastColors, ToastPosition, ToastTheme, ToastVariant, ToastView,
-    toast,
+    DEFAULT_TOAST_DURATION, ToastColors, ToastPosition, ToastTheme, ToastVariant, ToastView, toast,
 };
 pub use tooltip::{
     OverlayAlign, OverlayPlacement, OverlaySide, TooltipTheme, TooltipView, tooltip,

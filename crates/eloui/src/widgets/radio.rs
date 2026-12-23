@@ -544,7 +544,9 @@ mod tests {
 
         harness.process_text_event(TextEvent::key_up(Key::Character(" ".into())));
         assert_eq!(
-            harness.pop_action::<RadioToggled>().map(|(action, _)| action),
+            harness
+                .pop_action::<RadioToggled>()
+                .map(|(action, _)| action),
             Some(RadioToggled(true))
         );
     }

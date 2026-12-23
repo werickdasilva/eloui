@@ -460,9 +460,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for AvatarVie
 /// (typically built with [`avatar`]). Each avatar after the first overlaps
 /// the previous one by `overlap` pixels; later avatars paint on top of
 /// earlier ones. Use [`AvatarGroupView::overlap`] to tune the overlap.
-pub fn avatar_group<State: 'static, Action: 'static, Seq>(
-    avatars: Seq,
-) -> AvatarGroupView<Seq>
+pub fn avatar_group<State: 'static, Action: 'static, Seq>(avatars: Seq) -> AvatarGroupView<Seq>
 where
     Seq: ViewSequence<State, Action, ViewCtx, AvatarGroupElement> + Send + Sync,
 {
@@ -690,12 +688,7 @@ impl ElementSplice<AvatarGroupElement> for AvatarGroupSplice<'_, '_> {
     }
 
     fn insert(&mut self, element: AvatarGroupElement) {
-        LowLevelAvatarGroup::insert(
-            &mut self.element,
-            self.idx,
-            element.widget.new_widget,
-            (),
-        );
+        LowLevelAvatarGroup::insert(&mut self.element, self.idx, element.widget.new_widget, ());
         self.idx += 1;
     }
 
@@ -842,8 +835,7 @@ mod tests {
 
     #[test]
     fn avatar_group_builder_preserves_overlap() {
-        let group = avatar_group::<(), (), _>((avatar("A"), avatar("B")))
-            .overlap(Length::px(12.0));
+        let group = avatar_group::<(), (), _>((avatar("A"), avatar("B"))).overlap(Length::px(12.0));
         assert_eq!(group.overlap, Some(Length::px(12.0)));
 
         let default = avatar_group::<(), (), _>((avatar("A"), avatar("B")));

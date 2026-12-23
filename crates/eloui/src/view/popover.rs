@@ -396,13 +396,10 @@ type PanelBuilderFn<State, Action> = dyn for<'a> Fn(&mut PopoverPanelBuilder<'a,
     + Send
     + Sync;
 
-type ToggleHandler<State, Action> =
-    Arc<dyn Fn(&mut State, bool) -> Action + Send + Sync>;
+type ToggleHandler<State, Action> = Arc<dyn Fn(&mut State, bool) -> Action + Send + Sync>;
 
 type PanelHandler<State, Action> = Arc<
-    dyn Fn(&mut State, &mut MessageCtx, &mut PanelControls) -> MessageResult<Action>
-        + Send
-        + Sync,
+    dyn Fn(&mut State, &mut MessageCtx, &mut PanelControls) -> MessageResult<Action> + Send + Sync,
 >;
 
 /// Controls passed to custom popover panel action handlers.
@@ -533,17 +530,19 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
         let (button, widget_id) = self.prepare_button(label, variant, size);
         self.register_handler(
             widget_id,
-            Arc::new(|_state: &mut State, message_ctx: &mut MessageCtx, controls| {
-                let activated = matches!(
-                    message_ctx.take_message::<ButtonPress>(),
-                    Some(press)
-                        if matches!(press.button, None | Some(PointerButton::Primary))
-                );
-                if activated {
-                    controls.close();
-                }
-                MessageResult::Nop
-            }),
+            Arc::new(
+                |_state: &mut State, message_ctx: &mut MessageCtx, controls| {
+                    let activated = matches!(
+                        message_ctx.take_message::<ButtonPress>(),
+                        Some(press)
+                            if matches!(press.button, None | Some(PointerButton::Primary))
+                    );
+                    if activated {
+                        controls.close();
+                    }
+                    MessageResult::Nop
+                },
+            ),
         );
         button
     }
@@ -660,9 +659,7 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
         W: Widget + ?Sized,
         H: Fn(&mut State, &mut MessageCtx) -> MessageResult<Action> + Send + Sync + 'static,
     {
-        self.on_action_with_controls(widget, move |state, ctx, _controls| {
-            handler(state, ctx)
-        })
+        self.on_action_with_controls(widget, move |state, ctx, _controls| handler(state, ctx))
     }
 
     /// Routes an arbitrary interactive widget's action to `handler`, additionally
@@ -673,7 +670,11 @@ impl<'a, State: 'static, Action: 'static> PopoverPanelBuilder<'a, State, Action>
     /// the [`MessageCtx`] for reading the action payload (for example with
     /// [`MessageCtx::take_message`]). Returns the widget unchanged so it can
     /// be composed into the panel tree.
-    pub fn on_action_with_controls<W, H>(&mut self, widget: NewWidget<W>, handler: H) -> NewWidget<W>
+    pub fn on_action_with_controls<W, H>(
+        &mut self,
+        widget: NewWidget<W>,
+        handler: H,
+    ) -> NewWidget<W>
     where
         W: Widget + ?Sized,
         H: Fn(&mut State, &mut MessageCtx, &mut PanelControls) -> MessageResult<Action>
@@ -712,19 +713,21 @@ fn button_handler<State: 'static, Action: 'static, F>(
 where
     F: Fn(&mut State) -> Action + Send + Sync + 'static,
 {
-    Arc::new(move |state: &mut State, message_ctx: &mut MessageCtx, controls| {
-        let result = match message_ctx.take_message::<ButtonPress>() {
-            Some(press) => match press.button {
-                None | Some(PointerButton::Primary) => MessageResult::Action(on_press(state)),
-                _ => MessageResult::Nop,
-            },
-            None => MessageResult::Nop,
-        };
-        if close_on_activate && matches!(result, MessageResult::Action(_)) {
-            controls.close();
-        }
-        result
-    })
+    Arc::new(
+        move |state: &mut State, message_ctx: &mut MessageCtx, controls| {
+            let result = match message_ctx.take_message::<ButtonPress>() {
+                Some(press) => match press.button {
+                    None | Some(PointerButton::Primary) => MessageResult::Action(on_press(state)),
+                    _ => MessageResult::Nop,
+                },
+                None => MessageResult::Nop,
+            };
+            if close_on_activate && matches!(result, MessageResult::Action(_)) {
+                controls.close();
+            }
+            result
+        },
+    )
 }
 
 fn build_custom_panel<State: 'static, Action: 'static>(
@@ -855,11 +858,7 @@ where
                     &mut element,
                     panel,
                     PopoverPanelStyle::from(&theme),
-                    Self::popover_options(
-                        &theme,
-                        self.placement,
-                        self.close_on_outside_click,
-                    ),
+                    Self::popover_options(&theme, self.placement, self.close_on_outside_click),
                 );
                 view_state.slot_base = slot_base;
                 view_state.handlers = handlers;
@@ -1116,7 +1115,10 @@ mod tests {
         let out_of_range = panel_slot_id(current, PANEL_SLOT_STRIDE as usize);
         assert_eq!(panel_slot_index(out_of_range, current), None);
         // Sanity: the current generation still decodes normally.
-        assert_eq!(panel_slot_index(panel_slot_id(current, 5), current), Some(5));
+        assert_eq!(
+            panel_slot_index(panel_slot_id(current, 5), current),
+            Some(5)
+        );
     }
 
     #[test]

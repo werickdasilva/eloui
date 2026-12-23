@@ -9,9 +9,7 @@ use crate::{
         Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
         ThemeData, resolve_component,
     },
-    view::{
-        ButtonSize, ButtonVariant, PanelControls, PopoverPanelBuilder, PopoverTheme,
-    },
+    view::{ButtonSize, ButtonVariant, PanelControls, PopoverPanelBuilder, PopoverTheme},
     widgets::{Toast as LowLevelToast, ToastPanelStyle},
 };
 use xilem::{
@@ -217,9 +215,7 @@ impl ToastTheme {
         toast.description_style = data.text_style(TextVariant::BodyMedium);
         toast.padding = Padding::from_vh(Length::px(spacing.md), Length::px(spacing.lg));
         toast.corner_radius = Length::px(radius.lg);
-        toast.shadow = Some(
-            BoxShadow::new(shadow_color, (0.0, 4.0)).blur(Length::px(radius.xl)),
-        );
+        toast.shadow = Some(BoxShadow::new(shadow_color, (0.0, 4.0)).blur(Length::px(radius.xl)));
         toast.gap = Length::px(spacing.md);
         toast.content_gap = Length::px(spacing.xs);
         toast.margin = Length::px(spacing.lg);
@@ -619,9 +615,8 @@ where
         let theme = self.resolve_theme(ctx);
         let colors = self.variant.colors(&theme);
         let duration = self.duration.unwrap_or(theme.duration);
-        let action_label_changed =
-            self.action.as_ref().map(|action| &action.label)
-                != prev.action.as_ref().map(|action| &action.label);
+        let action_label_changed = self.action.as_ref().map(|action| &action.label)
+            != prev.action.as_ref().map(|action| &action.label);
         let panel_key_changed = self.title != prev.title
             || self.message != prev.message
             || self.variant != prev.variant
@@ -813,10 +808,7 @@ mod tests {
         );
         assert_eq!(theme.corner_radius, Length::px(radius.lg));
         assert_eq!(theme.border_width, Length::px(1.0));
-        assert_eq!(
-            theme.shadow.unwrap().blur_radius,
-            Length::px(radius.xl)
-        );
+        assert_eq!(theme.shadow.unwrap().blur_radius, Length::px(radius.xl));
         assert_eq!(theme.gap, Length::px(spacing.md));
         assert_eq!(theme.content_gap, Length::px(spacing.xs));
         assert_eq!(theme.max_width, Some(Length::px(360.0)));

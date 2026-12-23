@@ -21,9 +21,10 @@ use xilem::masonry::{
         AccessCtx, AccessEvent, ArcStr, BrushIndex, ChildrenIds, CursorIcon, EventCtx, Ime,
         LayoutCtx, MeasureCtx, PaintCtx, PlainEditorAccessibility, PointerButton,
         PointerButtonEvent, PointerEvent, PointerUpdate, PropertiesMut, PropertiesRef, QueryCtx,
-        RegisterCtx, StyleProperty, TextEvent, TimerKey, Update, UpdateCtx, Widget, WidgetMut, WidgetPod,
-        keyboard::{Key, KeyState, NamedKey}, render_text,
-        set_accesskit_brush_properties,
+        RegisterCtx, StyleProperty, TextEvent, TimerKey, Update, UpdateCtx, Widget, WidgetMut,
+        WidgetPod,
+        keyboard::{Key, KeyState, NamedKey},
+        render_text, set_accesskit_brush_properties,
     },
     imaging::Painter,
     kurbo::{Affine, Axis, Point, Rect, Size},
@@ -356,7 +357,10 @@ impl PasswordText {
     /// In most cases, these are the defaults for this widget.
     ///
     /// Of note, behaviour is unspecified for unsetting the [`FontSize`](xilem::masonry::parley::StyleProperty::FontSize).
-    pub fn retain_styles(this: &mut WidgetMut<'_, Self>, mut f: impl FnMut(&StyleProperty) -> bool) {
+    pub fn retain_styles(
+        this: &mut WidgetMut<'_, Self>,
+        mut f: impl FnMut(&StyleProperty) -> bool,
+    ) {
         this.widget.editor.edit_styles().retain(&mut f);
         this.widget.display.edit_styles().retain(&mut f);
         this.ctx.request_layout();
@@ -473,17 +477,11 @@ impl Widget for PasswordText {
                     match state.count {
                         2 => drv.select_word_at_point(cursor_pos.x as f32, cursor_pos.y as f32),
                         3 => {
-                            drv.select_hard_line_at_point(
-                                cursor_pos.x as f32,
-                                cursor_pos.y as f32,
-                            );
+                            drv.select_hard_line_at_point(cursor_pos.x as f32, cursor_pos.y as f32);
                         }
                         _ => {
                             if state.modifiers.shift() {
-                                drv.shift_click_extension(
-                                    cursor_pos.x as f32,
-                                    cursor_pos.y as f32,
-                                );
+                                drv.shift_click_extension(cursor_pos.x as f32, cursor_pos.y as f32);
                             } else {
                                 drv.move_to_point(cursor_pos.x as f32, cursor_pos.y as f32);
                             }
@@ -1024,7 +1022,10 @@ impl Widget for PasswordText {
 
         let Some(()) = updated else {
             // We always perform layout before accessibility, so this panic should be unreachable.
-            debug_assert!(false, "Could not generate accessibility nodes for password text");
+            debug_assert!(
+                false,
+                "Could not generate accessibility nodes for password text"
+            );
             return;
         };
     }

@@ -9,7 +9,7 @@ use crate::{ComponentTheme, FocusRing, ThemeData, ThemeStore};
 /// Reads a [`Resource`] value provided in the environment, if any.
 ///
 /// This is an Xilem-0.5-specific helper: it accesses the environment through
-/// [`ViewPathTracker`](xilem::core::ViewPathTracker), which is the public
+/// [`ViewPathTracker`], which is the public
 /// integration point available in this version. Keep theme reads centralized
 /// through this crate so a future Xilem API change only affects this module.
 pub fn env_resource<T, C>(ctx: &mut C) -> Option<T>

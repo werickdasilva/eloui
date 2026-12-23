@@ -13,9 +13,16 @@ use crate::{
     widgets::AlertBanner as LowLevelAlertBanner,
 };
 use xilem::{
-    AnyWidgetView, Pod, ViewCtx, WidgetView, core::{MessageCtx, MessageResult, Mut, Resource, View, ViewMarker}, masonry::{
-        core::{ArcStr, Widget, WidgetMut}, layout::Length, parley::LineHeight, properties::{LineBreaking, Padding},
-    }, style::Style, view::{AnyFlexChild, CrossAxisAlignment, FlexExt, flex_col, flex_row, label},
+    AnyWidgetView, Pod, ViewCtx, WidgetView,
+    core::{MessageCtx, MessageResult, Mut, Resource, View, ViewMarker},
+    masonry::{
+        core::{ArcStr, Widget, WidgetMut},
+        layout::Length,
+        parley::LineHeight,
+        properties::{LineBreaking, Padding},
+    },
+    style::Style,
+    view::{AnyFlexChild, CrossAxisAlignment, FlexExt, flex_col, flex_row, label},
 };
 
 /// The semantic variant of an [`AlertBannerView`].
@@ -686,8 +693,7 @@ mod tests {
         let plain: AlertBannerView<(), ()> = alert_banner("Title");
         assert!(plain.dismiss_child(&theme).is_none());
 
-        let with_callback: AlertBannerView<(), ()> =
-            alert_banner("Title").on_dismiss(|_| ());
+        let with_callback: AlertBannerView<(), ()> = alert_banner("Title").on_dismiss(|_| ());
         assert!(with_callback.dismiss_child(&theme).is_some());
 
         let with_custom: AlertBannerView<(), ()> =

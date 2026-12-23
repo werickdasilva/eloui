@@ -621,7 +621,9 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
 
         let element = ctx.with_action_widget(|ctx| {
             let mut pod = ctx.create_pod(widget);
-            pod.new_widget.properties.insert(self.resolved_padding(&theme));
+            pod.new_widget
+                .properties
+                .insert(self.resolved_padding(&theme));
             pod
         });
 
@@ -902,7 +904,10 @@ mod tests {
 
         let theme = ButtonTheme::default();
         let size = ButtonSize::Medium.style(&theme);
-        assert_eq!(view.resolved_padding(&theme), Padding::all(size.padding_vertical));
+        assert_eq!(
+            view.resolved_padding(&theme),
+            Padding::all(size.padding_vertical)
+        );
         assert_eq!(view.resolved_icon_gap(&theme), Length::ZERO);
 
         let regular: ButtonView<(), ()> = button("Save");

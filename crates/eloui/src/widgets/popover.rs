@@ -285,8 +285,7 @@ impl Popover {
     /// This must be called before the popover is attached; builder methods
     /// always run at construction time.
     pub fn on_open_change(mut self, on_change: impl Fn(bool) + Send + Sync + 'static) -> Self {
-        self.open_state
-            .set_on_change(Arc::new(on_change));
+        self.open_state.set_on_change(Arc::new(on_change));
         self
     }
 
@@ -307,9 +306,7 @@ impl Popover {
         if this.widget.disabled || this.ctx.is_disabled() {
             return;
         }
-        if this.widget.open_state.get()
-            && this.ctx.get_attached_subwindow::<Overlay>().is_some()
-        {
+        if this.widget.open_state.get() && this.ctx.get_attached_subwindow::<Overlay>().is_some() {
             return;
         }
         if let Some(subwindow_id) = this.ctx.get_attached_subwindow::<Overlay>() {
@@ -1033,12 +1030,7 @@ impl Widget for Popover {
         }
     }
 
-    fn update(
-        &mut self,
-        ctx: &mut UpdateCtx<'_>,
-        _props: &mut PropertiesMut<'_>,
-        event: &Update,
-    ) {
+    fn update(&mut self, ctx: &mut UpdateCtx<'_>, _props: &mut PropertiesMut<'_>, event: &Update) {
         match event {
             Update::WidgetAdded if self.open_on_attach => {
                 // The anchor's window position is not valid during
@@ -1175,8 +1167,8 @@ mod tests {
 
     #[test]
     fn close_on_outside_click_builder_updates_option() {
-        let popover = Popover::new(label("anchor"), "panel body", style())
-            .close_on_outside_click(false);
+        let popover =
+            Popover::new(label("anchor"), "panel body", style()).close_on_outside_click(false);
 
         assert!(!popover.close_on_outside_click);
     }
@@ -1201,10 +1193,12 @@ mod tests {
             let focused_id = harness
                 .focused_widget_id()
                 .expect("opening the popover should move focus");
-            assert!(harness
-                .get_widget_with_id(focused_id)
-                .downcast::<Popover>()
-                .is_some());
+            assert!(
+                harness
+                    .get_widget_with_id(focused_id)
+                    .downcast::<Popover>()
+                    .is_some()
+            );
 
             // The first text event flushes the pending focus onto the panel.
             harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::Tab)));
@@ -1247,11 +1241,7 @@ mod tests {
     mod outside_click {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::{
-            core::PointerButton,
-            testing::TestHarness,
-            widgets::Flex,
-        };
+        use xilem::masonry::{core::PointerButton, testing::TestHarness, widgets::Flex};
 
         /// Wraps the popover in a row with a spacer so it does not fill the
         /// window: as root it would cover the whole canvas and every click
@@ -1259,9 +1249,7 @@ mod tests {
         fn harness_with_popover(popover: Popover) -> (TestHarness<Flex>, WidgetId) {
             let popover = popover.prepare();
             let popover_id = popover.id();
-            let root = Flex::row()
-                .with_fixed(popover.erased())
-                .with_spacer(1.0);
+            let root = Flex::row().with_fixed(popover.erased()).with_spacer(1.0);
             (test_support::harness(root), popover_id)
         }
 
@@ -1300,8 +1288,8 @@ mod tests {
 
         #[test]
         fn outside_click_keeps_popover_open_when_disabled() {
-            let popover = Popover::new(label("anchor"), "panel body", style())
-                .close_on_outside_click(false);
+            let popover =
+                Popover::new(label("anchor"), "panel body", style()).close_on_outside_click(false);
             let (mut harness, popover_id) = harness_with_popover(popover);
             harness.render();
 

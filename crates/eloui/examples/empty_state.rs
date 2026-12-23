@@ -51,8 +51,8 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
                 .on_press(|state: &mut AppState| state.query.clear()),
         );
 
-    let simple = empty_state("Your inbox is empty")
-        .description("Messages you receive will show up here.");
+    let simple =
+        empty_state("Your inbox is empty").description("Messages you receive will show up here.");
 
     let contained = card(
         empty_state("No projects yet")

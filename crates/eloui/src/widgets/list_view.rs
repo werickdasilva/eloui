@@ -600,10 +600,9 @@ impl Widget for ListView {
                     self.select_edge(false, ctx);
                 }
             }
-            Key::Character(c) if c == " "
-                && self.selected.is_none() => {
-                    self.select_edge(false, ctx);
-                }
+            Key::Character(c) if c == " " && self.selected.is_none() => {
+                self.select_edge(false, ctx);
+            }
             _ => {}
         }
     }

@@ -7,8 +7,8 @@ use xilem::masonry::{
     core::{
         AccessCtx, AccessEvent, ArcStr, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
         NewWidget, NoAction, PaintCtx, PointerButton, PointerButtonEvent, PointerEvent,
-        PropertiesMut, PropertiesRef, QueryCtx, RegisterCtx, SubwindowType, TextEvent,
-        Update, UpdateCtx, Widget, WidgetId, WidgetMut, WidgetPod,
+        PropertiesMut, PropertiesRef, QueryCtx, RegisterCtx, SubwindowType, TextEvent, Update,
+        UpdateCtx, Widget, WidgetId, WidgetMut, WidgetPod,
         keyboard::{Key, KeyState, NamedKey},
     },
     imaging::Painter,
@@ -898,7 +898,8 @@ impl Selector {
     fn close_menu_mut(this: &mut WidgetMut<'_, Self>) {
         this.widget.open_state.set(false);
         if let Some(overlay) = this.ctx.get_attached_subwindow::<Overlay>() {
-            this.ctx.reposition_subwindow(overlay, HIDDEN_OVERLAY_POSITION);
+            this.ctx
+                .reposition_subwindow(overlay, HIDDEN_OVERLAY_POSITION);
         }
         this.ctx.request_accessibility_update();
     }
@@ -1010,7 +1011,11 @@ impl Selector {
     /// room below and never leaves the window bounds. The subwindow stays
     /// attached while closed (parked offscreen) so the menu keeps its state
     /// between opens.
-    fn build_overlay(&mut self, creator: WidgetId, anchor_window_origin: Point) -> NewWidget<Overlay> {
+    fn build_overlay(
+        &mut self,
+        creator: WidgetId,
+        anchor_window_origin: Point,
+    ) -> NewWidget<Overlay> {
         let mut menu = SelectorMenu::new(
             creator,
             self.menu_style.clone(),
@@ -1113,8 +1118,7 @@ impl Widget for Selector {
             return;
         }
 
-        let menu_open =
-            self.open_state.get() && ctx.get_attached_subwindow::<Overlay>().is_some();
+        let menu_open = self.open_state.get() && ctx.get_attached_subwindow::<Overlay>().is_some();
 
         if menu_open {
             match &key_event.key {
@@ -1457,11 +1461,7 @@ mod tests {
         harness.mouse_click_on(harness.root_tag(), None);
         harness.edit_root_widget(|mut widget| {
             assert!(Selector::is_open(&widget));
-            Selector::set_options(
-                &mut widget,
-                vec!["Alpha".into(), "Beta".into()],
-                Some(1),
-            );
+            Selector::set_options(&mut widget, vec!["Alpha".into(), "Beta".into()], Some(1));
             assert!(!Selector::is_open(&widget));
             assert!(widget.ctx.get_attached_subwindow::<Overlay>().is_none());
         });
@@ -1495,10 +1495,10 @@ mod tests {
         harness.process_text_event(event);
     }
 
-    fn selected_index(
-        harness: &mut TestHarness<Selector>,
-    ) -> Option<usize> {
-        harness.pop_action::<SelectorChanged>().map(|(action, _)| action.index)
+    fn selected_index(harness: &mut TestHarness<Selector>) -> Option<usize> {
+        harness
+            .pop_action::<SelectorChanged>()
+            .map(|(action, _)| action.index)
     }
 
     #[test]

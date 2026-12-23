@@ -13,12 +13,8 @@ use crate::{
 };
 use xilem::{
     Pod, ViewCtx,
-    core::{
-        MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker,
-    },
-    masonry::{
-        core::ArcStr, layout::Length, parley::LineHeight, widgets::Label as MasonryLabel,
-    },
+    core::{MessageCtx, MessageResult, Mut, Resource, View, ViewId, ViewMarker, ViewPathTracker},
+    masonry::{core::ArcStr, layout::Length, parley::LineHeight, widgets::Label as MasonryLabel},
     style::Style,
     view::label,
 };

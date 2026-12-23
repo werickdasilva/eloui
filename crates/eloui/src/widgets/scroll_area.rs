@@ -777,7 +777,8 @@ impl Widget for ScrollArea {
                         self.constrain_horizontal.then_some(length),
                     );
                     if child_height.get() > max_height.get() {
-                        let with_gutter = Length::px(length.get() + self.vertical_scrollbar_gutter());
+                        let with_gutter =
+                            Length::px(length.get() + self.vertical_scrollbar_gutter());
                         length = match len_req {
                             LenReq::FitContent(available) => with_gutter.min(available),
                             _ => with_gutter,
@@ -806,14 +807,16 @@ impl Widget for ScrollArea {
             )
         };
         let mut inner_width = size.width;
-        let mut content_size = ctx.compute_size(&mut self.child, auto_size(inner_width), size.into());
+        let mut content_size =
+            ctx.compute_size(&mut self.child, auto_size(inner_width), size.into());
         if self.reserve_scrollbar_gutter
             && !self.constrain_vertical
             && content_size.height > size.height
         {
             inner_width = (size.width - self.vertical_scrollbar_gutter()).max(0.0);
             let inner_size = Size::new(inner_width, size.height);
-            content_size = ctx.compute_size(&mut self.child, auto_size(inner_width), inner_size.into());
+            content_size =
+                ctx.compute_size(&mut self.child, auto_size(inner_width), inner_size.into());
         }
         if self.must_fill {
             content_size = content_size.max(Size::new(inner_width, size.height));

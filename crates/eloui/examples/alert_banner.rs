@@ -74,15 +74,12 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
                         .variant(TextVariant::LabelLarge)
                         .color_role(ColorRole::Primary),
                 )
-                .action(
-                    button("Update")
-                        .size(ButtonSize::Small)
-                        .primary()
-                        .on_press(|state: &mut AppState| {
-                            state.notice_updated = true;
-                            state.show_notice = false;
-                        }),
-                )
+                .action(button("Update").size(ButtonSize::Small).primary().on_press(
+                    |state: &mut AppState| {
+                        state.notice_updated = true;
+                        state.show_notice = false;
+                    },
+                ))
                 .on_dismiss(|state: &mut AppState| state.show_notice = false)
                 .into_any_flex(),
         );

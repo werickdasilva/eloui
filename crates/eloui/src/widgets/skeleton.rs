@@ -231,9 +231,7 @@ impl Widget for Skeleton {
         gradient.stops.push(transparent);
         gradient.stops.push(peak);
         gradient.stops.push(end);
-        painter
-            .fill(shape, BrushRef::Gradient(&gradient))
-            .draw();
+        painter.fill(shape, BrushRef::Gradient(&gradient)).draw();
     }
 
     fn accessibility_role(&self) -> Role {
@@ -316,9 +314,8 @@ mod tests {
         let skeleton = Skeleton::new(style(false))
             .width(Length::px(100.0))
             .height(Length::px(20.0));
-        let mut harness = test_support::harness(
-            Flex::column().with_fixed(skeleton.prepare().erased()),
-        );
+        let mut harness =
+            test_support::harness(Flex::column().with_fixed(skeleton.prepare().erased()));
         harness.render();
         let child = harness
             .root_widget()

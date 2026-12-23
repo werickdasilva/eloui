@@ -3,9 +3,7 @@
 use std::marker::PhantomData;
 
 use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Radius, ThemeData, resolve_component,
-    },
+    theme::{Color, ColorScheme, ComponentTheme, Radius, ThemeData, resolve_component},
     view::color::mix,
     widgets::{Skeleton as LowLevelSkeleton, SkeletonStyle},
 };
@@ -166,16 +164,16 @@ pub struct SkeletonViewState {
 
 impl<State: 'static, Action: 'static> ViewMarker for SkeletonView<State, Action> {}
 
-impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
-    for SkeletonView<State, Action>
-{
+impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for SkeletonView<State, Action> {
     type Element = Pod<LowLevelSkeleton>;
     type ViewState = SkeletonViewState;
 
     fn build(&self, ctx: &mut ViewCtx, _app_state: &mut State) -> (Self::Element, Self::ViewState) {
         let theme = self.resolve_theme(ctx);
         let style = self.style(&theme);
-        let widget = LowLevelSkeleton::new(style).width(self.width).height(self.height);
+        let widget = LowLevelSkeleton::new(style)
+            .width(self.width)
+            .height(self.height);
         (
             ctx.create_pod(widget),
             SkeletonViewState {
@@ -281,7 +279,10 @@ mod tests {
         assert_eq!(view.height, Some(Length::px(16.0)));
         assert_eq!(view.corner_radius, Some(Length::px(999.0)));
         assert_eq!(view.animated, Some(false));
-        assert_eq!(view.theme.as_ref().unwrap().color, Color::from_rgb8(1, 2, 3));
+        assert_eq!(
+            view.theme.as_ref().unwrap().color,
+            Color::from_rgb8(1, 2, 3)
+        );
     }
 
     #[test]
