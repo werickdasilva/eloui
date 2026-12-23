@@ -127,7 +127,7 @@ impl Default for TabsStyle {
 
 /// A themed, controlled tab navigation widget.
 ///
-/// The root widget owns a row of [`TabHeader`] children and one content panel.
+/// The root widget owns a row of `TabHeader` children and one content panel.
 /// It handles pointer, keyboard and accessibility actions, emitting
 /// [`TabSelectionChanged`] without mutating its own selection.
 pub struct Tabs {

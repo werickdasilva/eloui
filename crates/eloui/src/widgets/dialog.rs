@@ -49,7 +49,7 @@ const OPEN_ON_ATTACH_TIMER_KEY: TimerKey = TimerKey::new(0xD1);
 /// unchanged; it only owns the open state and the dialog's [`Overlay`]
 /// subwindow. The panel content is supplied once as a low-level widget tree
 /// and is wrapped in the themed panel surface (background, border, corner
-/// radius and padding from [`Dialog::panel_style`]).
+/// radius and padding from `panel_style`).
 pub struct Dialog {
     content: WidgetPod<dyn Widget>,
     /// Panel content waiting to be attached, consumed by `build_overlay`.

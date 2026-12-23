@@ -379,7 +379,7 @@ impl<State: 'static, Action: 'static> AlertBannerView<State, Action> {
     }
 }
 
-fn styled_label<State: 'static, Action: 'static>(
+pub(crate) fn styled_label<State: 'static, Action: 'static>(
     text: ArcStr,
     style: TextStyle,
     color: Color,
@@ -401,7 +401,7 @@ pub struct AlertBannerViewState {
 
 impl<State: 'static, Action: 'static> ViewMarker for AlertBannerView<State, Action> {}
 
-fn rebuild_inner<V, State: 'static, Action: 'static>(
+pub(crate) fn rebuild_inner<V, State: 'static, Action: 'static>(
     current: &V,
     prev: &V,
     state_any: &mut Box<dyn Any>,
@@ -421,7 +421,7 @@ fn rebuild_inner<V, State: 'static, Action: 'static>(
     }
 }
 
-fn teardown_inner<V, State: 'static, Action: 'static>(
+pub(crate) fn teardown_inner<V, State: 'static, Action: 'static>(
     view: &V,
     state_any: &mut Box<dyn Any>,
     ctx: &mut ViewCtx,
@@ -435,7 +435,7 @@ fn teardown_inner<V, State: 'static, Action: 'static>(
     }
 }
 
-fn message_inner<V, State: 'static, Action: 'static>(
+pub(crate) fn message_inner<V, State: 'static, Action: 'static>(
     view: &V,
     state_any: &mut Box<dyn Any>,
     message_ctx: &mut MessageCtx,
