@@ -7,6 +7,7 @@ mod checkbox;
 mod dialog;
 mod focus_ring;
 mod list_view;
+mod menu;
 mod overlay;
 mod password_text;
 mod popover;
@@ -36,6 +37,9 @@ pub use dialog::Dialog;
 pub(crate) use focus_ring::{paint_focus_ring, paint_focus_ring_when};
 pub use list_view::{
     ListItemColors, ListSelectionChanged, ListView, ListViewStyle,
+};
+pub use menu::{
+    Menu, MenuAction, MenuEntry, MenuItemColors, MenuStyle, MenuTriggerColors,
 };
 pub use overlay::{Overlay, OverlayAlign, OverlayPlacement, OverlaySide};
 pub use password_text::PasswordText;

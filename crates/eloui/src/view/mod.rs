@@ -9,6 +9,7 @@ mod dialog;
 mod divider;
 mod icon;
 mod list_view;
+mod menu;
 mod popover;
 mod progress;
 mod radio;
@@ -44,6 +45,9 @@ pub use dialog::{
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
 pub use icon::{IconView, icon};
 pub use list_view::{ListViewTheme, ListViewView, list_view};
+pub use menu::{
+    MenuEntry, MenuTheme, MenuView, menu, menu_item, menu_separator,
+};
 pub use popover::{
     PanelControls, PopoverPanelBuilder, PopoverTheme, PopoverView, popover, popover_with,
 };
