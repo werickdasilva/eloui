@@ -6,6 +6,7 @@ mod button;
 mod checkbox;
 mod dialog;
 mod focus_ring;
+mod list_view;
 mod overlay;
 mod password_text;
 mod popover;
@@ -31,6 +32,9 @@ pub use button::{Button, ButtonIconPosition, ButtonStateColors, StatefulButtonCo
 pub use checkbox::{Checkbox, CheckboxToggled};
 pub use dialog::Dialog;
 pub(crate) use focus_ring::{paint_focus_ring, paint_focus_ring_when};
+pub use list_view::{
+    ListItemColors, ListSelectionChanged, ListView, ListViewStyle,
+};
 pub use overlay::{Overlay, OverlayAlign, OverlayPlacement, OverlaySide};
 pub use password_text::PasswordText;
 pub use popover::{Popover, PopoverOptions, PopoverPanelStyle};

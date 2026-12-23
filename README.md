@@ -72,7 +72,7 @@ every component (`cargo run -p eloui --example button`, and so on).
 | Category      | Views                                                                            |
 | ------------- | -------------------------------------------------------------------------------- |
 | Actions       | `button`, `icon_button`, `tag`                                                    |
-| Selection     | `checkbox`, `radio`, `radio_group`, `switch`, `selector`                          |
+| Selection     | `checkbox`, `radio`, `radio_group`, `switch`, `selector`, `list_view`             |
 | Input         | `text_input` (single-line, read-only and password modes), `text_area` (multiline) |
 | Feedback      | `progress`, `progress_circular`, `spinner`, `alert_banner`, `badge`              |
 | Data display  | `avatar`, `avatar_group`, `divider`, `text`                                       |
