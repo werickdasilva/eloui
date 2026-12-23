@@ -1,0 +1,13 @@
+[package]
+name = "eloui_icons"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Bundled stroke icon set for eloui, implementing the eloui_icon::IconSource contract."
+keywords = ["gui", "icons", "svg", "lucide", "xilem"]
+categories = ["gui"]
+repository.workspace = true
+
+[dependencies]
+eloui_icon.workspace = true

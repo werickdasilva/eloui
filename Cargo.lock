@@ -837,6 +837,7 @@ name = "eloui"
 version = "0.1.0"
 dependencies = [
  "eloui_icon",
+ "eloui_icons",
  "eloui_theme",
  "masonry",
  "xilem",
@@ -847,6 +848,13 @@ name = "eloui_icon"
 version = "0.1.0"
 dependencies = [
  "usvg",
+]
+
+[[package]]
+name = "eloui_icons"
+version = "0.1.0"
+dependencies = [
+ "eloui_icon",
 ]
 
 [[package]]

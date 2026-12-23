@@ -87,6 +87,10 @@ every component (`cargo run -p eloui --example button`, and so on).
   metrics and reactive theme storage.
 - [`eloui_icon`](crates/eloui_icon) — the `IconSource` contract implemented by
   icon-set crates.
+- [`eloui_icons`](crates/eloui_icons) — a small bundled set of 44 stroke
+  icons (Lucide, ISC) ready to pass to `icon(...)` and `.icon(...)` slots.
+  Optional: any type implementing `eloui_icon::IconSource` works, so apps
+  can ship their own icon set instead.
 
 ## License
 

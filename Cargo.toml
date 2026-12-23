@@ -2,6 +2,7 @@
 members = [
     "crates/eloui",
     "crates/eloui_icon",
+    "crates/eloui_icons",
     "crates/eloui_theme",
 ]
 resolver = "2"
@@ -16,4 +17,5 @@ repository = "https://github.com/werickdasilva/eloui"
 [workspace.dependencies]
 xilem = "0.5.0"
 eloui_icon = { path = "crates/eloui_icon", version = "0.1.0" }
+eloui_icons = { path = "crates/eloui_icons", version = "0.1.0" }
 eloui_theme = { path = "crates/eloui_theme", version = "0.1.0" }

@@ -6,46 +6,15 @@
 //! cargo run -p eloui --example text_input
 //! ```
 
-use std::sync::Arc;
-
 use eloui::theme::{ColorRole, TextVariant, ThemeData, ThemeStore};
 use eloui::view::{button, icon, scroll_area, text, text_input};
-use eloui_icon::{IconSource, usvg};
+use eloui_icons::Icon;
 use xilem::dpi::LogicalSize;
 use xilem::masonry::layout::Length;
 use xilem::style::Style;
 use xilem::view::{CrossAxisAlignment, flex_col};
 use xilem::winit::error::EventLoopError;
 use xilem::{EventLoop, WidgetView, WindowOptions, Xilem};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum DemoIcon {
-    Search,
-    Check,
-}
-
-impl IconSource for DemoIcon {
-    type CacheKey = Self;
-
-    fn cache_key(&self) -> Self {
-        *self
-    }
-
-    fn build_tree(&self, color: [u8; 4]) -> Arc<usvg::Tree> {
-        let [r, g, b, a] = color;
-        let path = match self {
-            Self::Search => {
-                "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"
-            }
-            Self::Check => "M9.55 17.55 4 12l1.4-1.4 4.15 4.15L18.6 5.7 20 7.1z",
-        };
-        let svg = format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="rgb({r},{g},{b})" fill-opacity="{}" d="{path}"/></svg>"#,
-            f32::from(a) / 255.0
-        );
-        Arc::new(usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("valid demo SVG"))
-    }
-}
 
 struct AppState {
     theme: ThemeStore,
@@ -91,7 +60,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         text_input(state.search.clone())
             .placeholder("Search components...")
             .prefix_icon(
-                icon(DemoIcon::Search)
+                icon(Icon::Search)
                     .size(Length::px(18.0))
                     .color(icon_color),
             )
@@ -127,7 +96,7 @@ fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> + use<> {
         text_input(state.handle.clone())
             .placeholder("your-handle")
             .suffix_icon(
-                icon(DemoIcon::Check)
+                icon(Icon::Check)
                     .size(Length::px(18.0))
                     .color(icon_color),
             )
