@@ -17,6 +17,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig-dev pkg-config
+
       - name: Format
         run: cargo fmt --all -- --check
 
