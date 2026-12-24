@@ -11,3 +11,4 @@ repository.workspace = true
 
 [dependencies]
 xilem.workspace = true
+eloui_base.workspace = true

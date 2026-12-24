@@ -16,9 +16,9 @@ use masonry::{
     widgets::{TextArea as MasonryTextArea, TextInput as MasonryTextInput},
 };
 
+use crate::style::FocusRing;
 use crate::widgets::PasswordText;
 use crate::widgets::paint_focus_ring_when;
-use eloui_theme::FocusRing;
 use masonry::dpi::PhysicalPosition;
 
 /// The background and border colors of a [`TextInput`] in one state.

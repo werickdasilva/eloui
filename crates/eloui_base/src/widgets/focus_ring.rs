@@ -6,7 +6,7 @@ use masonry::{
     kurbo::{Rect, Stroke},
 };
 
-use eloui_theme::FocusRing;
+use crate::style::FocusRing;
 
 /// Paints the keyboard focus ring around `bounds` when the widget is the
 /// focus target and the window is focused.

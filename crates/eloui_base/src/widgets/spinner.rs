@@ -13,7 +13,7 @@ use masonry::{
     layout::{LenReq, Length},
 };
 
-use eloui_theme::Color;
+use masonry::peniko::Color;
 
 /// The colors of a [`Spinner`].
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -24,7 +24,7 @@ use masonry::{
     layout::{LenReq, Length},
 };
 
-use eloui_theme::Color;
+use masonry::peniko::Color;
 
 /// Widget-local key for the shimmer animation timer.
 const SHIMMER_TIMER_KEY: TimerKey = TimerKey::new(0xE5);

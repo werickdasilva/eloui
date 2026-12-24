@@ -17,10 +17,10 @@ use masonry::{
     widgets::{InsertNewline, Label, TextArea as MasonryTextArea, TextInput as MasonryTextInput},
 };
 
+use crate::style::{FocusRing, TextStyle};
 use crate::widgets::ReadOnlyText;
 use crate::widgets::paint_focus_ring_when;
 use crate::widgets::text_input::wrap_icon;
-use eloui_theme::{FocusRing, TextStyle};
 
 /// The background and border colors of a [`TextArea`] in one state.
 #[derive(Clone, Copy, Debug, PartialEq)]

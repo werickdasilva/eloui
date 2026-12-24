@@ -13,7 +13,7 @@ use masonry::{
     properties::{ContentColor, ObjectFit},
 };
 
-use eloui_theme::Color;
+use masonry::peniko::Color;
 
 /// The colors of an [`Avatar`].
 #[derive(Clone, Copy, Debug, PartialEq)]

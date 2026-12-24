@@ -16,7 +16,7 @@ use masonry::{
 };
 
 use crate::widgets::spinner::advance_phase;
-use eloui_theme::Color;
+use masonry::peniko::Color;
 
 /// The shape of a [`Progress`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

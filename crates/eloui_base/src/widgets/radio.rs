@@ -15,8 +15,8 @@ use masonry::{
     properties::ContentColor,
 };
 
+use crate::style::FocusRing;
 use crate::widgets::{Button, ButtonStateColors, StatefulButtonColors, paint_focus_ring};
-use eloui_theme::FocusRing;
 
 /// The action emitted by [`Radio`] when it is activated.
 ///

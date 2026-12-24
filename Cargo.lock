@@ -848,7 +848,6 @@ dependencies = [
 name = "eloui_base"
 version = "0.1.0"
 dependencies = [
- "eloui_theme",
  "masonry",
 ]
 
@@ -870,6 +869,7 @@ dependencies = [
 name = "eloui_theme"
 version = "0.1.0"
 dependencies = [
+ "eloui_base",
  "xilem",
 ]
 

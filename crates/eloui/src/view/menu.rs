@@ -64,12 +64,20 @@ pub struct MenuTheme {
 impl MenuTheme {
     /// Derives menu colors, typography and metrics from a color scheme.
     pub fn from_color_scheme(scheme: &ColorScheme) -> Self {
-        let text_style = TextTheme::from_color_scheme(scheme).style(TextVariant::LabelLarge);
+        let text_theme = TextTheme::from_color_scheme(scheme);
+        let text_style = text_theme.style(TextVariant::LabelLarge);
+        let item_style = text_theme.style(TextVariant::BodyMedium);
         let spacing = Spacing::default();
         let radius = Radius::default();
 
         Self {
-            trigger_colors: MenuTriggerColors::from_color_scheme(scheme),
+            trigger_colors: MenuTriggerColors::new(
+                scheme.surface_container,
+                scheme.surface_container_high,
+                scheme.outline_variant,
+                scheme.on_surface,
+                scheme.on_surface_variant,
+            ),
             trigger_text_style: text_style,
             corner_radius: Length::px(radius.lg),
             border_width: Length::px(1.0),
@@ -78,7 +86,27 @@ impl MenuTheme {
             chevron_size: Length::px(10.0),
             chevron_space: Length::px(spacing.lg + spacing.sm),
             gap: Length::px(spacing.xs),
-            panel: MenuStyle::from_color_scheme(scheme),
+            panel: MenuStyle {
+                background: scheme.surface_container,
+                border: scheme.outline_variant,
+                corner_radius: Length::px(radius.md),
+                border_width: Length::px(1.0),
+                padding: Length::px(spacing.xs),
+                item_height: Length::px(item_style.line_height as f64 + 2.0 * spacing.sm),
+                item_padding_x: Length::px(spacing.md),
+                item_corner_radius: Length::px(radius.sm),
+                item_text_style: item_style,
+                item_colors: MenuItemColors::new(
+                    Color::TRANSPARENT,
+                    scheme.surface_container_high,
+                    scheme.on_surface,
+                    scheme.on_surface_variant,
+                ),
+                separator_color: scheme.outline_variant,
+                separator_thickness: Length::px(1.0),
+                separator_margin_y: Length::px(spacing.xs),
+                max_height: Some(Length::px(320.0)),
+            },
         }
     }
 

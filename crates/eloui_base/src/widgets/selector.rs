@@ -23,8 +23,9 @@ use super::{
     Overlay, OverlayAlign, OverlayPlacement, ScrollArea,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedAnchorGeometry, SharedOpenState},
 };
+use crate::style::{FocusRing, TextStyle, defaults};
 use crate::widgets::{TextInputColors, TextInputStateColors, paint_focus_ring};
-use eloui_theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant};
+use masonry::peniko::Color;
 
 /// The minimum width of a [`Selector`] field, in pixels.
 const SELECTOR_MIN_WIDTH: f64 = 120.0;
@@ -97,21 +98,20 @@ pub struct SelectorMenuStyle {
 
 impl Default for SelectorMenuStyle {
     fn default() -> Self {
-        let scheme = ColorScheme::default();
         Self {
-            background: scheme.surface_container,
-            border: scheme.outline_variant,
+            background: defaults::SURFACE_CONTAINER,
+            border: defaults::OUTLINE_VARIANT,
             corner_radius: Length::px(6.0),
             border_width: Length::px(1.0),
             padding: Length::px(4.0),
             item_height: Length::px(36.0),
             item_padding_x: Length::px(12.0),
             item_corner_radius: Length::px(4.0),
-            item_text_style: TextTheme::from_color_scheme(&scheme).style(TextVariant::BodyMedium),
+            item_text_style: defaults::BODY_MEDIUM,
             item_colors: SelectorItemColors::new(
                 Color::TRANSPARENT,
-                scheme.surface_container_high,
-                scheme.primary_container,
+                defaults::SURFACE_CONTAINER_HIGH,
+                defaults::PRIMARY_CONTAINER,
             ),
             max_height: Some(Length::px(320.0)),
         }

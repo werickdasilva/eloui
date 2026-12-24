@@ -12,7 +12,7 @@ use masonry::{
     properties::ContentColor,
 };
 
-use eloui_theme::Color;
+use masonry::peniko::Color;
 
 /// The colors of a [`Badge`] in a single variant.
 #[derive(Clone, Copy, Debug, PartialEq)]

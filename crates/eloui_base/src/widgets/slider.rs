@@ -15,8 +15,8 @@ use masonry::{
     properties::ContentColor,
 };
 
+use crate::style::FocusRing;
 use crate::widgets::paint_focus_ring;
-use eloui_theme::FocusRing;
 
 /// Smallest width reserved for the track (without the label), in pixels.
 const MIN_TRACK_WIDTH: f64 = 100.0;

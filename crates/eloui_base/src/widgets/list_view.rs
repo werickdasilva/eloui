@@ -17,8 +17,9 @@ use masonry::{
     widgets::Label as MasonryLabel,
 };
 
+use crate::style::{FocusRing, TextStyle, defaults};
 use crate::widgets::paint_focus_ring;
-use eloui_theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant};
+use masonry::peniko::Color;
 
 /// The action emitted by [`ListView`] when the user selects a row.
 ///
@@ -106,11 +107,10 @@ pub struct ListViewStyle {
 
 impl Default for ListViewStyle {
     fn default() -> Self {
-        let scheme = ColorScheme::default();
-        let text_style = TextTheme::from_color_scheme(&scheme).style(TextVariant::BodyMedium);
+        let text_style = defaults::BODY_MEDIUM;
         Self {
-            background: scheme.surface_container,
-            border: scheme.outline_variant,
+            background: defaults::SURFACE_CONTAINER,
+            border: defaults::OUTLINE_VARIANT,
             border_width: Length::px(1.0),
             corner_radius: Length::px(8.0),
             padding: Length::px(4.0),
@@ -120,11 +120,11 @@ impl Default for ListViewStyle {
             item_text_style: text_style,
             item_colors: ListItemColors::new(
                 Color::TRANSPARENT,
-                scheme.surface_container_high,
-                scheme.primary_container,
-                scheme.on_surface,
-                scheme.on_primary_container,
-                scheme.on_surface_variant,
+                defaults::SURFACE_CONTAINER_HIGH,
+                defaults::PRIMARY_CONTAINER,
+                defaults::ON_SURFACE,
+                defaults::ON_PRIMARY_CONTAINER,
+                defaults::ON_SURFACE_VARIANT,
             ),
         }
     }

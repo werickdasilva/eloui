@@ -7,6 +7,7 @@ use std::fmt::Debug;
 use crate::{
     Brightness, ColorRole, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle,
     TextTheme, TextVariant, ThemeExtension,
+    focus_ring::from_color_scheme as focus_ring_from_color_scheme,
 };
 
 /// The app-wide theme snapshot.
@@ -31,7 +32,7 @@ pub struct ThemeData {
 impl ThemeData {
     fn base(color_scheme: ColorScheme) -> Self {
         let text_theme = TextTheme::from_color_scheme(&color_scheme);
-        let focus_ring = FocusRing::from_color_scheme(&color_scheme);
+        let focus_ring = focus_ring_from_color_scheme(&color_scheme);
         Self {
             color_scheme,
             text_theme,
@@ -109,7 +110,7 @@ impl ThemeData {
     /// resolution automatically observe the new scheme.
     pub fn with_color_scheme(mut self, color_scheme: ColorScheme) -> Self {
         self.text_theme = TextTheme::from_color_scheme(&color_scheme);
-        self.focus_ring = FocusRing::from_color_scheme(&color_scheme);
+        self.focus_ring = focus_ring_from_color_scheme(&color_scheme);
         self.color_scheme = color_scheme;
         self
     }
@@ -123,7 +124,7 @@ impl ThemeData {
     pub fn with_color(mut self, role: ColorRole, color: xilem::Color) -> Self {
         self.color_scheme = self.color_scheme.with_color(role, color);
         self.text_theme = TextTheme::from_color_scheme(&self.color_scheme);
-        self.focus_ring = FocusRing::from_color_scheme(&self.color_scheme);
+        self.focus_ring = focus_ring_from_color_scheme(&self.color_scheme);
         self
     }
 
@@ -271,7 +272,7 @@ mod tests {
 
         assert_eq!(theme.color_scheme(), &dark);
         assert_eq!(theme.text_theme(), &TextTheme::from_color_scheme(&dark));
-        assert_eq!(theme.focus_ring(), &FocusRing::from_color_scheme(&dark));
+        assert_eq!(theme.focus_ring(), &focus_ring_from_color_scheme(&dark));
     }
 
     #[test]

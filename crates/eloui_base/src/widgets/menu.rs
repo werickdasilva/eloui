@@ -23,8 +23,9 @@ use super::{
     Overlay, OverlayAlign, OverlayPlacement, ScrollArea,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedAnchorGeometry, SharedOpenState},
 };
+use crate::style::{FocusRing, TextStyle, defaults};
 use crate::widgets::paint_focus_ring;
-use eloui_theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant};
+use masonry::peniko::Color;
 
 /// Stroke width of the dropdown chevron, in pixels.
 const CHEVRON_STROKE_WIDTH: f64 = 1.5;
@@ -125,26 +126,17 @@ impl MenuTriggerColors {
             disabled_text,
         }
     }
-
-    /// Derives trigger colors from a color scheme.
-    ///
-    /// The trigger uses a `surface_container` background, a
-    /// `surface_container_high` hover/open state, an `outline_variant` border
-    /// and `on_surface`/`on_surface_variant` text colors.
-    pub fn from_color_scheme(scheme: &ColorScheme) -> Self {
-        Self::new(
-            scheme.surface_container,
-            scheme.surface_container_high,
-            scheme.outline_variant,
-            scheme.on_surface,
-            scheme.on_surface_variant,
-        )
-    }
 }
 
 impl Default for MenuTriggerColors {
     fn default() -> Self {
-        Self::from_color_scheme(&ColorScheme::default())
+        Self::new(
+            defaults::SURFACE_CONTAINER,
+            defaults::SURFACE_CONTAINER_HIGH,
+            defaults::OUTLINE_VARIANT,
+            defaults::ON_SURFACE,
+            defaults::ON_SURFACE_VARIANT,
+        )
     }
 }
 
@@ -211,31 +203,6 @@ pub struct MenuStyle {
 }
 
 impl MenuStyle {
-    /// Derives panel colors, typography and metrics from a color scheme.
-    pub fn from_color_scheme(scheme: &ColorScheme) -> Self {
-        Self {
-            background: scheme.surface_container,
-            border: scheme.outline_variant,
-            corner_radius: Length::px(6.0),
-            border_width: Length::px(1.0),
-            padding: Length::px(4.0),
-            item_height: Length::px(36.0),
-            item_padding_x: Length::px(12.0),
-            item_corner_radius: Length::px(4.0),
-            item_text_style: TextTheme::from_color_scheme(scheme).style(TextVariant::BodyMedium),
-            item_colors: MenuItemColors::new(
-                Color::TRANSPARENT,
-                scheme.surface_container_high,
-                scheme.on_surface,
-                scheme.on_surface_variant,
-            ),
-            separator_color: scheme.outline_variant,
-            separator_thickness: Length::px(1.0),
-            separator_margin_y: Length::px(4.0),
-            max_height: Some(Length::px(320.0)),
-        }
-    }
-
     fn separator_height(&self) -> Length {
         self.separator_margin_y
             .saturating_add(self.separator_margin_y)
@@ -245,7 +212,27 @@ impl MenuStyle {
 
 impl Default for MenuStyle {
     fn default() -> Self {
-        Self::from_color_scheme(&ColorScheme::default())
+        Self {
+            background: defaults::SURFACE_CONTAINER,
+            border: defaults::OUTLINE_VARIANT,
+            corner_radius: Length::px(6.0),
+            border_width: Length::px(1.0),
+            padding: Length::px(4.0),
+            item_height: Length::px(36.0),
+            item_padding_x: Length::px(12.0),
+            item_corner_radius: Length::px(4.0),
+            item_text_style: defaults::BODY_MEDIUM,
+            item_colors: MenuItemColors::new(
+                Color::TRANSPARENT,
+                defaults::SURFACE_CONTAINER_HIGH,
+                defaults::ON_SURFACE,
+                defaults::ON_SURFACE_VARIANT,
+            ),
+            separator_color: defaults::OUTLINE_VARIANT,
+            separator_thickness: Length::px(1.0),
+            separator_margin_y: Length::px(4.0),
+            max_height: Some(Length::px(320.0)),
+        }
     }
 }
 

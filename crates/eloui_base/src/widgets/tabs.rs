@@ -17,8 +17,9 @@ use masonry::{
     widgets::Label as MasonryLabel,
 };
 
+use crate::style::{FocusRing, TextStyle, defaults};
 use crate::widgets::paint_focus_ring;
-use eloui_theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant};
+use masonry::peniko::Color;
 
 /// The action emitted by [`Tabs`] when the user selects a tab.
 ///
@@ -98,21 +99,20 @@ pub struct TabsStyle {
 
 impl Default for TabsStyle {
     fn default() -> Self {
-        let scheme = ColorScheme::default();
-        let label_style = TextTheme::from_color_scheme(&scheme).style(TextVariant::TitleSmall);
+        let label_style = defaults::TITLE_SMALL;
         Self {
-            background: scheme.surface,
-            divider: scheme.outline_variant,
+            background: defaults::SURFACE,
+            divider: defaults::OUTLINE_VARIANT,
             divider_width: Length::px(1.0),
-            indicator: scheme.primary,
+            indicator: defaults::PRIMARY,
             indicator_height: Length::px(2.0),
             tab_colors: TabColors::new(
                 Color::TRANSPARENT,
-                scheme.surface_container_high,
-                scheme.surface_container,
-                scheme.on_surface_variant,
-                scheme.primary,
-                scheme.outline,
+                defaults::SURFACE_CONTAINER_HIGH,
+                defaults::SURFACE_CONTAINER,
+                defaults::ON_SURFACE_VARIANT,
+                defaults::PRIMARY,
+                defaults::OUTLINE,
             ),
             label_style,
             tab_height: Length::px(44.0),

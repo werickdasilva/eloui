@@ -24,7 +24,7 @@ use super::{
     Overlay, OverlayAlign, OverlayPlacement, OverlaySide, PopoverPanelStyle, ScrollArea,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedOpenState},
 };
-use eloui_theme::Color;
+use masonry::peniko::Color;
 use masonry::{
     accesskit::{Node, Role},
     core::{
@@ -575,15 +575,14 @@ mod tests {
     }
 
     fn style() -> PopoverPanelStyle {
-        let theme = eloui_theme::ThemeData::default();
         PopoverPanelStyle {
             background: Color::WHITE,
             title_color: Color::BLACK,
             body_color: Color::BLACK,
             border_color: Color::BLACK,
             border_width: Length::ZERO,
-            title_style: theme.text_style(eloui_theme::TextVariant::TitleMedium),
-            body_style: theme.text_style(eloui_theme::TextVariant::BodyMedium),
+            title_style: crate::style::defaults::TITLE_MEDIUM,
+            body_style: crate::style::defaults::BODY_MEDIUM,
             padding: Padding::ZERO,
             corner_radius: Length::ZERO,
             content_gap: Length::ZERO,

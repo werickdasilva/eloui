@@ -9,7 +9,8 @@
 use std::time::Duration;
 
 use super::{Overlay, OverlayPlacement, overlay::SharedAnchorGeometry};
-use eloui_theme::{Color, TextStyle};
+use crate::style::TextStyle;
+use masonry::peniko::Color;
 use masonry::{
     accesskit::{Node, Role},
     core::{
@@ -549,13 +550,12 @@ mod tests {
     }
 
     fn style() -> TooltipBubbleStyle {
-        let theme = eloui_theme::ThemeData::default();
         TooltipBubbleStyle {
             background: Color::WHITE,
             foreground: Color::BLACK,
             border_color: Color::BLACK,
             border_width: Length::ZERO,
-            label_style: theme.text_style(eloui_theme::TextVariant::LabelMedium),
+            label_style: crate::style::defaults::LABEL_MEDIUM,
             padding: Padding::ZERO,
             corner_radius: Length::ZERO,
         }

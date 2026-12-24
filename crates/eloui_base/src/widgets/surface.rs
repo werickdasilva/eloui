@@ -12,7 +12,7 @@ use masonry::{
     properties::BoxShadow,
 };
 
-use eloui_theme::Color;
+use masonry::peniko::Color;
 
 /// Visual style of a [`Surface`].
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -19,7 +19,7 @@ use super::{
     Overlay, OverlayAlign, OverlayPlacement, OverlaySide, ScrollArea, Surface, SurfaceStyle,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedOpenState},
 };
-use eloui_theme::Color;
+use masonry::peniko::Color;
 use masonry::{
     accesskit::{Node, Role},
     core::{

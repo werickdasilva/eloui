@@ -15,8 +15,8 @@ use masonry::{
     properties::{ContentColor, types::AnimatedF32},
 };
 
+use crate::style::FocusRing;
 use crate::widgets::{Button, ButtonStateColors, StatefulButtonColors, paint_focus_ring};
-use eloui_theme::FocusRing;
 
 /// Duration of the thumb slide animation, in milliseconds.
 const THUMB_SLIDE_MILLIS: f32 = 200.0;

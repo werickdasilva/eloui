@@ -15,7 +15,7 @@ use masonry::{
     properties::types::AnimatedF32,
 };
 
-use eloui_theme::Color;
+use masonry::peniko::Color;
 
 /// Visual style and auto-hide configuration of a [`ScrollArea`] scrollbar.
 #[derive(Clone, Debug, PartialEq)]

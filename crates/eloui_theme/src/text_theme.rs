@@ -1,75 +1,10 @@
 //! Typography tokens.
 
-use xilem::{Color, FontWeight};
+use xilem::FontWeight;
 
 use crate::ColorScheme;
 
-/// A single text style token.
-///
-/// The color is part of the token so widgets can use a text style directly
-/// without knowing which color role it came from. A theme change rebuilds the
-/// [`TextTheme`] through [`TextTheme::from_color_scheme`].
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TextStyle {
-    /// Font size, in logical pixels.
-    pub font_size: f32,
-    /// Font weight.
-    pub font_weight: FontWeight,
-    /// Line height, in logical pixels.
-    pub line_height: f32,
-    /// Extra spacing between letters, in logical pixels.
-    pub letter_spacing: f32,
-    /// Text color.
-    pub color: Color,
-}
-
-impl TextStyle {
-    const fn new(
-        font_size: f32,
-        font_weight: FontWeight,
-        line_height: f32,
-        letter_spacing: f32,
-        color: Color,
-    ) -> Self {
-        Self {
-            font_size,
-            font_weight,
-            line_height,
-            letter_spacing,
-            color,
-        }
-    }
-
-    /// Returns a copy of this style with a different font size.
-    pub fn with_font_size(mut self, font_size: f32) -> Self {
-        self.font_size = font_size;
-        self
-    }
-
-    /// Returns a copy of this style with a different font weight.
-    pub fn with_font_weight(mut self, font_weight: FontWeight) -> Self {
-        self.font_weight = font_weight;
-        self
-    }
-
-    /// Returns a copy of this style with a different line height.
-    pub fn with_line_height(mut self, line_height: f32) -> Self {
-        self.line_height = line_height;
-        self
-    }
-
-    /// Returns a copy of this style with a different letter spacing.
-    pub fn with_letter_spacing(mut self, letter_spacing: f32) -> Self {
-        self.letter_spacing = letter_spacing;
-        self
-    }
-
-    /// Returns a copy of this style with a different color.
-    pub fn with_color(mut self, color: Color) -> Self {
-        self.color = color;
-        self
-    }
-}
+pub use eloui_base::TextStyle;
 
 /// A role in the [`TextTheme`] type scale.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -242,6 +177,7 @@ impl Default for TextTheme {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use xilem::Color;
 
     #[test]
     fn dark_text_theme_uses_light_text() {

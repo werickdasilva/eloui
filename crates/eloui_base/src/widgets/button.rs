@@ -17,8 +17,8 @@ use masonry::{
     widgets::ButtonPress,
 };
 
+use crate::style::FocusRing;
 use crate::widgets::{Spinner, SpinnerColors, paint_focus_ring};
-use eloui_theme::FocusRing;
 
 /// The rotation period of the loading spinner.
 const LOADING_SPINNER_DURATION: Duration = Duration::from_millis(1000);

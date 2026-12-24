@@ -15,8 +15,8 @@ use masonry::{
     properties::ContentColor,
 };
 
+use crate::style::FocusRing;
 use crate::widgets::{ButtonStateColors, StatefulButtonColors, paint_focus_ring};
-use eloui_theme::FocusRing;
 
 /// The action emitted by a [`Tag`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
