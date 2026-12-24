@@ -56,6 +56,19 @@ Prioritized by impact on real apps (CRUD, forms, navigation).
 | Multi-select / `Combobox` | Extends `Selector` with multiple choice and search | Medium-High |
 | `OTPInput`/`PinInput` | Common authentication flow | Medium |
 
+**Tasks**:
+
+- [ ] `FormField` — generic label, input, helper and error composition
+- [ ] `Link` — text navigation primitive for standalone links and rich content
+- [ ] `Accordion` / `Disclosure` — collapsible sections for settings and FAQs
+- [ ] `ToggleButton` / `ButtonGroup` — single/multi selection styled as buttons
+- [ ] `Pagination` — button and text page navigation as a pure view
+- [ ] `Breadcrumbs` — flex-based link and separator navigation
+- [ ] Multi-select / `Combobox` — `Selector` extension with multiple choice and search
+- [ ] `OTPInput` / `PinInput` — segmented one-time-code input
+- [ ] Keep widget logic in `eloui_base`, views in `eloui`, and theme integration in `eloui_theme`
+- [ ] Add accessibility coverage, interaction tests, examples, README entries and docs
+
 ---
 
 ## Phase 2 — Composite components and data
