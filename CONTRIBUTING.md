@@ -5,28 +5,45 @@ getting a change in.
 
 ## Project layout
 
-- `crates/eloui` — the component library. Public API lives in
-  `src/view/` (Xilem views) backed by widgets in `src/widgets/` (Masonry
-  widgets), plus `src/theme/` integration.
-- `crates/eloui_theme` — theme tokens, typography, metrics and reactive
-  theme storage. No Xilem views here.
+The workspace separates low-level widgets, theme tokens and high-level views:
+
+- `crates/eloui_base` — the base layer and standalone Masonry widget crate.
+  It owns widget implementations (`src/widgets/`) plus the style primitives
+  they consume (`src/style.rs`: `FocusRing`, `TextStyle` and default widget
+  styles). It must not depend on `eloui_theme`, Xilem views or component-icon
+  crates.
+- `crates/eloui_theme` — semantic theme tokens, typography, metrics and
+  reactive theme storage. It builds on `eloui_base`'s style primitives and
+  re-exports them, but contains no widgets or Xilem views.
+- `crates/eloui` — the component library and integration layer. Public Xilem
+  views live in `src/view/`. Each view resolves its component theme through
+  `eloui_theme` and passes the resolved colors, typography, focus ring and
+  metrics to the corresponding widget from `eloui_base`.
 - `crates/eloui_icon` — the `IconSource` contract only.
 - `crates/eloui_icons` — a small bundled Lucide icon set implementing
   `IconSource`.
+
+In short: **widgets belong in `eloui_base`, theme tokens in `eloui_theme`,
+and views plus theme-to-widget integration in `eloui`.**
 
 ## Adding a widget
 
 Most components come in pairs:
 
-1. A **widget** in `crates/eloui/src/widgets/<name>.rs` — a Masonry widget
-   that owns interaction, layout, painting and accessibility.
+1. A **widget** in `crates/eloui_base/src/widgets/<name>.rs` — a Masonry
+   widget that owns interaction, layout, painting and accessibility. Keep it
+   independent from `eloui_theme`: accept explicit style structs or
+   `eloui_base::style` primitives so it remains usable standalone.
 2. A **view** in `crates/eloui/src/view/<name>.rs` — the Xilem-facing builder
    API (`snake_case` constructor + chained builders + theme resolution via
-   `eloui_theme`).
+   `eloui_theme`). The view derives the widget's style structs from the active
+   theme and passes them into `eloui_base`.
 
-Export both from the respective `mod.rs`. Follow the conventions of a
-similar existing widget (e.g. `button` for actions, `text_input` for input,
-`popover` for overlays).
+Export the widget and any public style types from
+`crates/eloui_base/src/widgets/mod.rs`; export the view and its component
+theme from `crates/eloui/src/view/mod.rs`. Follow the conventions of a similar
+existing widget (e.g. `button` for actions, `text_input` for input, `popover`
+for overlays).
 
 Every widget should:
 

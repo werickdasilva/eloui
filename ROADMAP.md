@@ -6,6 +6,7 @@ refactors to composite components.
 ## Current status (v0.1.0 published)
 
 **Published on crates.io**: `eloui`, `eloui_theme`, `eloui_icon`, `eloui_icons`.
+`eloui_base` is in the workspace but its crates.io publication is pending.
 
 - ~25 public views: button, icon_button, menu, tag, checkbox, radio(+group),
   switch, selector, list_view, tabs, text_input(+password), text_area,
@@ -34,7 +35,8 @@ view layer, and clarifies the public contract.
       compatibility
 - [x] Update internal imports, examples and tests
 - [ ] Publish `eloui_base` to crates.io and bump `eloui`'s version
-- [ ] Document the new split in CONTRIBUTING.md (widget in `eloui_base`,
+      *(pending — deferred to a future release)*
+- [x] Document the new split in CONTRIBUTING.md (widget in `eloui_base`,
       view in `eloui`)
 
 ---
@@ -86,10 +88,10 @@ Prioritized by impact on real apps (CRUD, forms, navigation).
 
 Follow CONTRIBUTING.md:
 
-1. Widget in `eloui_base/src/widgets/<name>.rs` (after Phase 0) or
-   `eloui/src/widgets/` (before)
-2. View in `eloui/src/view/<name>.rs` with snake_case builder + theming via
+1. Widget in `crates/eloui_base/src/widgets/<name>.rs`, independent from
    `eloui_theme`
+2. View in `crates/eloui/src/view/<name>.rs` with snake_case builder +
+   theming via `eloui_theme`
 3. Accessibility: `Role`, `disabled`, relevant states,
    `request_accessibility_update()` in setters
 4. Interaction tests using the Masonry harness
