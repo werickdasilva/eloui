@@ -1,22 +1,19 @@
 //! Low-level themed avatar widget.
 
-use xilem::{
-    ImageBrush,
-    masonry::{
-        accesskit::{Node, Role},
-        core::{
-            AccessCtx, ArcStr, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
-            PropertiesMut, PropertiesRef, RegisterCtx, Update, UpdateCtx, Widget, WidgetMut,
-            WidgetPod,
-        },
-        imaging::Painter,
-        kurbo::{Axis, Insets, Rect, Size, Stroke},
-        layout::{LenReq, Length, SizeDef},
-        properties::{ContentColor, ObjectFit},
+use masonry::{
+    accesskit::{Node, Role},
+    core::{
+        AccessCtx, ArcStr, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
+        PropertiesMut, PropertiesRef, RegisterCtx, Update, UpdateCtx, Widget, WidgetMut, WidgetPod,
     },
+    imaging::Painter,
+    kurbo::{Axis, Insets, Rect, Size, Stroke},
+    layout::{LenReq, Length, SizeDef},
+    peniko::ImageBrush,
+    properties::{ContentColor, ObjectFit},
 };
 
-use crate::theme::Color;
+use eloui_theme::Color;
 
 /// The colors of an [`Avatar`].
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,7 +39,7 @@ impl AvatarColors {
 
 /// A non-interactive circular avatar that hosts initials or an image.
 ///
-/// The higher-level [`AvatarView`](crate::view::AvatarView) creates this widget
+/// The higher-level `eloui::view::AvatarView` creates this widget
 /// and supplies its label fallback, optional image, colors and metrics. The
 /// widget paints the circular background, clipped image and border itself.
 pub struct Avatar {

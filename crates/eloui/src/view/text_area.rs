@@ -2,12 +2,12 @@
 
 use std::{marker::PhantomData, sync::Arc};
 
-use crate::{
-    theme::{
-        Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Spacing, TextStyle, TextTheme,
-        TextVariant, ThemeData, focus_ring, resolve_component,
-    },
-    widgets::{ReadOnlyText, TextArea as ThemedTextArea, TextAreaColors, TextAreaStateColors},
+use eloui_base::widgets::{
+    ReadOnlyText, TextArea as ThemedTextArea, TextAreaColors, TextAreaStateColors,
+};
+use eloui_theme::{
+    Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Spacing, TextStyle, TextTheme,
+    TextVariant, ThemeData, focus_ring, resolve_component,
 };
 use xilem::{
     Pod, TextAlign, ViewCtx,
@@ -710,7 +710,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TextAreaV
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {

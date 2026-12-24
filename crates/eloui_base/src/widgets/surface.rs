@@ -1,6 +1,6 @@
 //! Low-level generic surface container widget.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
@@ -12,7 +12,7 @@ use xilem::masonry::{
     properties::BoxShadow,
 };
 
-use crate::theme::Color;
+use eloui_theme::Color;
 
 /// Visual style of a [`Surface`].
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -221,7 +221,7 @@ impl Widget for Surface {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::masonry::widgets::Label;
+    use masonry::widgets::Label;
 
     fn style() -> SurfaceStyle {
         SurfaceStyle::new(Color::from_rgb8(10, 20, 30))

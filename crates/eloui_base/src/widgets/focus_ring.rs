@@ -1,12 +1,12 @@
 //! Shared focus-ring painting for interactive widgets.
 
-use xilem::masonry::{
+use masonry::{
     core::PaintCtx,
     imaging::Painter,
     kurbo::{Rect, Stroke},
 };
 
-use crate::theme::FocusRing;
+use eloui_theme::FocusRing;
 
 /// Paints the keyboard focus ring around `bounds` when the widget is the
 /// focus target and the window is focused.

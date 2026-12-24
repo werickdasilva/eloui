@@ -1,6 +1,6 @@
 //! Shared color helpers for component themes.
 
-use crate::theme::Color;
+use eloui_theme::Color;
 
 /// Linearly interpolates between two colors in sRGB space.
 ///

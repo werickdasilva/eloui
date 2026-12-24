@@ -1,6 +1,6 @@
 //! Low-level avatar group widget: a row of children stacked with overlap.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, CollectionWidget, LayoutCtx, MeasureCtx, NewWidget, NoAction,
@@ -261,7 +261,7 @@ impl Widget for AvatarGroup {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xilem::masonry::{testing::TestHarness, theme::default_property_set, widgets::Label};
+    use masonry::{testing::TestHarness, theme::default_property_set, widgets::Label};
 
     #[test]
     fn group_lays_out_children_without_panicking() {

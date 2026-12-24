@@ -3,12 +3,10 @@
 use std::{marker::PhantomData, sync::Arc};
 
 use super::TextInputTheme;
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, FocusRing, TextTheme, TextVariant, ThemeData,
-        focus_ring, resolve_component,
-    },
-    widgets::{Selector, SelectorChanged, SelectorItemColors, SelectorMenuStyle},
+use eloui_base::widgets::{Selector, SelectorChanged, SelectorItemColors, SelectorMenuStyle};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, FocusRing, TextTheme, TextVariant, ThemeData, focus_ring,
+    resolve_component,
 };
 use xilem::{
     Pod, ViewCtx,
@@ -431,7 +429,7 @@ impl<State: 'static, Action: 'static, V: Clone + PartialEq + 'static> View<State
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {

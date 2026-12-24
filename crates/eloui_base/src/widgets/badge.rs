@@ -1,6 +1,6 @@
 //! Low-level themed badge widget.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
@@ -12,7 +12,7 @@ use xilem::masonry::{
     properties::ContentColor,
 };
 
-use crate::theme::Color;
+use eloui_theme::Color;
 
 /// The colors of a [`Badge`] in a single variant.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,7 +39,7 @@ impl BadgeColors {
 /// A non-interactive badge that hosts a label with an optional leading icon,
 /// or renders a circular dot indicator.
 ///
-/// The higher-level [`BadgeView`](crate::view::BadgeView) creates this widget
+/// The higher-level `eloui::view::BadgeView` creates this widget
 /// and supplies its label or dot mode, optional icon, colors and metrics. The
 /// widget paints the pill or dot surface itself so the shape and its border
 /// share the same outline.
@@ -420,13 +420,13 @@ impl Widget for Badge {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xilem::masonry::widgets::Label;
+    use masonry::widgets::Label;
 
     fn test_colors() -> BadgeColors {
         BadgeColors::new(
-            xilem::Color::TRANSPARENT,
-            xilem::Color::BLACK,
-            xilem::Color::TRANSPARENT,
+            masonry::peniko::Color::TRANSPARENT,
+            masonry::peniko::Color::BLACK,
+            masonry::peniko::Color::TRANSPARENT,
         )
     }
 

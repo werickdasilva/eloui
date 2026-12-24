@@ -3,12 +3,10 @@
 use std::{any::Any, marker::PhantomData, sync::Arc};
 
 use super::color::darken;
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle, TextTheme,
-        TextVariant, ThemeData, focus_ring, resolve_component,
-    },
-    widgets::{ButtonStateColors, StatefulButtonColors, Tag as LowLevelTag, TagAction},
+use eloui_base::widgets::{ButtonStateColors, StatefulButtonColors, Tag as LowLevelTag, TagAction};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle, TextTheme,
+    TextVariant, ThemeData, focus_ring, resolve_component,
 };
 use xilem::{
     AnyWidgetView, Pod, ViewCtx, WidgetView,
@@ -565,7 +563,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TagView<S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {

@@ -1,6 +1,6 @@
 //! Low-level themed slider widget.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action as AccessAction, ActionData, Node, Orientation, Role},
     core::{
         AccessCtx, AccessEvent, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
@@ -15,7 +15,8 @@ use xilem::masonry::{
     properties::ContentColor,
 };
 
-use crate::{theme::FocusRing, widgets::paint_focus_ring};
+use crate::widgets::paint_focus_ring;
+use eloui_theme::FocusRing;
 
 /// Smallest width reserved for the track (without the label), in pixels.
 const MIN_TRACK_WIDTH: f64 = 100.0;
@@ -28,22 +29,22 @@ const MAX_TICK_DIVISIONS: i64 = 200;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SliderStateColors {
     /// The filled portion of the track (from the minimum to the thumb).
-    pub active_track: xilem::Color,
+    pub active_track: masonry::peniko::Color,
     /// The unfilled portion of the track.
-    pub inactive_track: xilem::Color,
+    pub inactive_track: masonry::peniko::Color,
     /// The thumb. Also used as the tick color on the filled portion.
-    pub thumb: xilem::Color,
+    pub thumb: masonry::peniko::Color,
     /// The tick marks on the unfilled portion, when a step is set.
-    pub tick: xilem::Color,
+    pub tick: masonry::peniko::Color,
 }
 
 impl SliderStateColors {
     /// Creates a set of colors for one interaction state.
     pub const fn new(
-        active_track: xilem::Color,
-        inactive_track: xilem::Color,
-        thumb: xilem::Color,
-        tick: xilem::Color,
+        active_track: masonry::peniko::Color,
+        inactive_track: masonry::peniko::Color,
+        thumb: masonry::peniko::Color,
+        tick: masonry::peniko::Color,
     ) -> Self {
         Self {
             active_track,
@@ -111,8 +112,8 @@ pub struct Slider {
     value: f64,
     step: Option<f64>,
     colors: StatefulSliderColors,
-    label_color: xilem::Color,
-    label_disabled_color: xilem::Color,
+    label_color: masonry::peniko::Color,
+    label_disabled_color: masonry::peniko::Color,
     track_height: Length,
     thumb_size: Length,
     gap: Length,
@@ -130,7 +131,7 @@ impl Slider {
     /// Creates a slider over `min..=max` at `value`.
     ///
     /// `label` is the widget shown to the right of the track (usually a
-    /// [`Label`](xilem::masonry::widgets::Label)). `value` is clamped to the
+    /// [`Label`](masonry::widgets::Label)). `value` is clamped to the
     /// range and snapped to the step (see [`Slider::step`]).
     pub fn new(
         label: NewWidget<dyn Widget>,
@@ -147,8 +148,8 @@ impl Slider {
             value: snap_value(value, min, max, None),
             step: None,
             colors,
-            label_color: xilem::Color::BLACK,
-            label_disabled_color: xilem::Color::BLACK,
+            label_color: masonry::peniko::Color::BLACK,
+            label_disabled_color: masonry::peniko::Color::BLACK,
             track_height: Length::px(4.0),
             thumb_size: Length::px(20.0),
             gap: Length::px(8.0),
@@ -171,7 +172,11 @@ impl Slider {
     }
 
     /// Sets the label text colors for the normal and disabled states.
-    pub fn label_colors(mut self, color: xilem::Color, disabled_color: xilem::Color) -> Self {
+    pub fn label_colors(
+        mut self,
+        color: masonry::peniko::Color,
+        disabled_color: masonry::peniko::Color,
+    ) -> Self {
         self.label_color = color;
         self.label_disabled_color = disabled_color;
         self
@@ -280,8 +285,8 @@ impl Slider {
     /// Updates the label colors at runtime.
     pub fn set_label_colors(
         this: &mut WidgetMut<'_, Self>,
-        color: xilem::Color,
-        disabled_color: xilem::Color,
+        color: masonry::peniko::Color,
+        disabled_color: masonry::peniko::Color,
     ) {
         if this.widget.label_color != color || this.widget.label_disabled_color != disabled_color {
             this.widget.label_color = color;
@@ -383,7 +388,7 @@ impl Slider {
         self.min + progress * (self.max - self.min)
     }
 
-    fn label_color(&self, is_disabled: bool) -> xilem::Color {
+    fn label_color(&self, is_disabled: bool) -> masonry::peniko::Color {
         if self.disabled || is_disabled {
             self.label_disabled_color
         } else {
@@ -862,7 +867,8 @@ fn tick_divisions(min: f64, max: f64, step: f64) -> Option<i64> {
 
 /// Formats a value for display: integers without a decimal part, everything
 /// else cleaned of float noise.
-pub(crate) fn format_value(value: f64) -> String {
+#[doc(hidden)]
+pub fn format_value(value: f64) -> String {
     let value = clean(value);
     if value.fract() == 0.0 && value.abs() < 1e15 {
         format!("{}", value as i64)
@@ -990,7 +996,7 @@ mod tests {
     mod interaction {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::{
+        use masonry::{
             core::{
                 PointerButton, TextEvent,
                 keyboard::{Key, NamedKey},
@@ -1013,7 +1019,7 @@ mod tests {
 
         /// A point inside the widget's border box, in window coordinates.
         fn point_in_widget(
-            harness: &xilem::masonry::testing::TestHarness<Slider>,
+            harness: &masonry::testing::TestHarness<Slider>,
             x_offset: f64,
         ) -> Point {
             let widget = harness.root_widget();

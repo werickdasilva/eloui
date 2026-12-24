@@ -2,11 +2,9 @@
 
 use std::marker::PhantomData;
 
-use crate::{
-    theme::{Color, ColorScheme, ComponentTheme, Radius, ThemeData, resolve_component},
-    view::color::mix,
-    widgets::{Skeleton as LowLevelSkeleton, SkeletonStyle},
-};
+use crate::view::color::mix;
+use eloui_base::widgets::{Skeleton as LowLevelSkeleton, SkeletonStyle};
+use eloui_theme::{Color, ColorScheme, ComponentTheme, Radius, ThemeData, resolve_component};
 use xilem::{
     Pod, ViewCtx, WidgetView,
     core::{MessageCtx, MessageResult, Mut, Resource, View, ViewMarker},

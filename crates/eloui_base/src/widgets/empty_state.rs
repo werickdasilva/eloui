@@ -6,7 +6,7 @@
 //! styling (padding, surface, typography) is composed by the view layer or
 //! by wrapping the widget in a [`Surface`](super::Surface).
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
@@ -142,7 +142,7 @@ impl Widget for EmptyState {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::masonry::widgets::Label;
+    use masonry::widgets::Label;
 
     #[test]
     fn max_width_builder_and_setter_update_value() {

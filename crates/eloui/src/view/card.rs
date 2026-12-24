@@ -2,12 +2,9 @@
 
 use std::marker::PhantomData;
 
-use crate::{
-    theme::{
-        Color, ColorRole, ColorScheme, ComponentTheme, Radius, Spacing, ThemeData,
-        resolve_component,
-    },
-    widgets::Surface,
+use eloui_base::widgets::Surface;
+use eloui_theme::{
+    Color, ColorRole, ColorScheme, ComponentTheme, Radius, Spacing, ThemeData, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx, WidgetView,
@@ -18,7 +15,7 @@ use xilem::{
     },
 };
 
-pub use crate::widgets::SurfaceStyle;
+pub use eloui_base::widgets::SurfaceStyle;
 
 /// The visual variant of a [`CardView`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -300,7 +297,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{theme::ColorRole, view::text};
+    use crate::view::text;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_scheme_roles_and_default_scales() {

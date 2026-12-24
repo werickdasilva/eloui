@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action as AccessAction, Node, Role},
     core::{
         AccessCtx, AccessEvent, ArcStr, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
@@ -17,8 +17,8 @@ use xilem::masonry::{
     widgets::ButtonPress,
 };
 
-use crate::theme::FocusRing;
 use crate::widgets::{Spinner, SpinnerColors, paint_focus_ring};
+use eloui_theme::FocusRing;
 
 /// The rotation period of the loading spinner.
 const LOADING_SPINNER_DURATION: Duration = Duration::from_millis(1000);
@@ -27,19 +27,19 @@ const LOADING_SPINNER_DURATION: Duration = Duration::from_millis(1000);
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ButtonStateColors {
     /// The background color.
-    pub background: xilem::Color,
+    pub background: masonry::peniko::Color,
     /// The border color.
-    pub border: xilem::Color,
+    pub border: masonry::peniko::Color,
     /// The text color.
-    pub foreground: xilem::Color,
+    pub foreground: masonry::peniko::Color,
 }
 
 impl ButtonStateColors {
     /// Creates a set of colors for one interaction state.
     pub const fn new(
-        background: xilem::Color,
-        border: xilem::Color,
-        foreground: xilem::Color,
+        background: masonry::peniko::Color,
+        border: masonry::peniko::Color,
+        foreground: masonry::peniko::Color,
     ) -> Self {
         Self {
             background,
@@ -91,7 +91,7 @@ pub enum ButtonIconPosition {
 
 /// A button widget with themed state colors, a border, and a focus ring.
 ///
-/// The higher-level [`ButtonView`](crate::view::ButtonView) creates this
+/// The higher-level `eloui::view::ButtonView` creates this
 /// widget and supplies its label, optional icon, and [`StatefulButtonColors`].
 pub struct Button {
     label: WidgetPod<dyn Widget>,
@@ -131,8 +131,8 @@ impl Button {
             loading_size: Length::px(20.0),
             spinner: NewWidget::new(
                 Spinner::new(SpinnerColors::new(
-                    xilem::Color::TRANSPARENT,
-                    xilem::Color::BLACK,
+                    masonry::peniko::Color::TRANSPARENT,
+                    masonry::peniko::Color::BLACK,
                 ))
                 .duration(Duration::ZERO),
             )
@@ -714,13 +714,13 @@ impl Widget for Button {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xilem::masonry::widgets::Label;
+    use masonry::widgets::Label;
 
     fn test_colors() -> StatefulButtonColors {
         let state = ButtonStateColors::new(
-            xilem::Color::TRANSPARENT,
-            xilem::Color::TRANSPARENT,
-            xilem::Color::BLACK,
+            masonry::peniko::Color::TRANSPARENT,
+            masonry::peniko::Color::TRANSPARENT,
+            masonry::peniko::Color::BLACK,
         );
         StatefulButtonColors::new(state, state, state, state)
     }
@@ -785,7 +785,7 @@ mod tests {
     mod interaction {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::core::{
+        use masonry::core::{
             PointerButton, TextEvent,
             keyboard::{Key, NamedKey},
         };

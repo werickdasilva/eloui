@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action as AccessAction, Node, Role},
     core::{
         AccessCtx, AccessEvent, ArcStr, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
@@ -23,10 +23,8 @@ use super::{
     Overlay, OverlayAlign, OverlayPlacement, ScrollArea,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedAnchorGeometry, SharedOpenState},
 };
-use crate::{
-    theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant},
-    widgets::{TextInputColors, TextInputStateColors, paint_focus_ring},
-};
+use crate::widgets::{TextInputColors, TextInputStateColors, paint_focus_ring};
+use eloui_theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant};
 
 /// The minimum width of a [`Selector`] field, in pixels.
 const SELECTOR_MIN_WIDTH: f64 = 120.0;
@@ -512,7 +510,7 @@ impl Widget for SelectorMenu {
 /// The widget is controlled: `selected` is supplied by the parent and does
 /// not change until the parent updates it through [`Selector::set_options`].
 ///
-/// The higher-level [`SelectorView`](crate::view::SelectorView) creates this
+/// The higher-level `eloui::view::SelectorView` creates this
 /// widget and maps option indices to application values.
 pub struct Selector {
     label: WidgetPod<MasonryLabel>,
@@ -1380,7 +1378,7 @@ impl Widget for Selector {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::{Color, masonry::testing::TestHarness};
+    use masonry::{peniko::Color, testing::TestHarness};
 
     fn test_colors() -> TextInputStateColors {
         let state = TextInputColors::new(Color::TRANSPARENT, Color::TRANSPARENT);

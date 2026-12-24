@@ -15,7 +15,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
@@ -291,7 +291,7 @@ impl OverlayPlacement {
 /// The overlay wraps a single `child` widget and positions it relative to an
 /// anchor of `anchor_size`. The subwindow root must be placed at the anchor's
 /// window-space origin, typically through
-/// [`create_attached_subwindow`](xilem::masonry::core::UpdateCtx::create_attached_subwindow).
+/// [`create_attached_subwindow`](masonry::core::UpdateCtx::create_attached_subwindow).
 /// The child is measured at its natural size, capped by
 /// [`max_overlay_width`](Self::max_overlay_width), and placed according to
 /// [`placement`](Self::placement) and [`gap`](Self::gap).
@@ -799,9 +799,7 @@ mod tests {
 
     #[test]
     fn dismissal_options_are_opt_in() {
-        let child = xilem::masonry::widgets::Label::new("overlay")
-            .prepare()
-            .erased();
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
         let overlay = Overlay::new(child, Size::new(100.0, 40.0));
         assert!(!overlay.dismiss_on_outside_click);
         assert!(!overlay.dismiss_on_escape);
@@ -815,9 +813,7 @@ mod tests {
 
     #[test]
     fn persistent_overlay_tracks_shared_open_flag() {
-        let child = xilem::masonry::widgets::Label::new("overlay")
-            .prepare()
-            .erased();
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
         let open = SharedOpenState::new();
         let overlay = Overlay::new(child, Size::new(100.0, 40.0)).persistent_open(open.clone());
 
@@ -830,18 +826,14 @@ mod tests {
 
     #[test]
     fn non_persistent_overlay_is_always_active() {
-        let child = xilem::masonry::widgets::Label::new("overlay")
-            .prepare()
-            .erased();
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
         let overlay = Overlay::new(child, Size::new(100.0, 40.0));
         assert!(overlay.is_active());
     }
 
     #[test]
     fn outside_pointer_dismissal_excludes_anchor_and_child() {
-        let child = xilem::masonry::widgets::Label::new("overlay")
-            .prepare()
-            .erased();
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
         let mut overlay = Overlay::new(child, Size::new(100.0, 40.0));
         overlay.child_rect = Rect::from_origin_size(Point::new(20.0, 48.0), Size::new(120.0, 60.0));
 
@@ -863,9 +855,7 @@ mod tests {
     }
 
     fn overlay_in_window(anchor_origin: Point, window: Size) -> Overlay {
-        let child = xilem::masonry::widgets::Label::new("overlay")
-            .prepare()
-            .erased();
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
         let mut overlay = Overlay::new(child, Size::new(100.0, 40.0));
         overlay.anchor_window_origin = Some(anchor_origin);
         overlay.window_size = Some(window);
@@ -906,9 +896,7 @@ mod tests {
 
     #[test]
     fn flip_without_window_bounds_keeps_preferred_side() {
-        let child = xilem::masonry::widgets::Label::new("overlay")
-            .prepare()
-            .erased();
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
         let mut overlay = Overlay::new(child, Size::new(100.0, 40.0));
         overlay.placement = OverlayPlacement::top().with_flip(true);
         assert_eq!(
@@ -936,9 +924,7 @@ mod tests {
 
     #[test]
     fn shared_anchor_updates_bounds_and_anchor_rect() {
-        let child = xilem::masonry::widgets::Label::new("overlay")
-            .prepare()
-            .erased();
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
         let shared = SharedAnchorGeometry::new(Size::new(100.0, 40.0));
         let mut overlay = Overlay::new(child, Size::new(100.0, 40.0))
             .placement(OverlayPlacement::top().with_flip(true))

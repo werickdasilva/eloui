@@ -47,10 +47,12 @@ pub use popover::{Popover, PopoverOptions, PopoverPanelStyle};
 pub use progress::{Progress, ProgressColors, ProgressShape};
 pub use radio::{Radio, RadioToggled};
 pub use scroll_area::ScrollArea;
-pub(crate) use scroll_area::ScrollAreaStyle;
+#[doc(hidden)]
+pub use scroll_area::ScrollAreaStyle;
 pub use selector::{Selector, SelectorChanged, SelectorItemColors, SelectorMenuStyle};
 pub use skeleton::{Skeleton, SkeletonStyle};
-pub(crate) use slider::format_value;
+#[doc(hidden)]
+pub use slider::format_value;
 pub use slider::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors};
 pub use spinner::{Spinner, SpinnerColors};
 pub use surface::{Surface, SurfaceStyle};
@@ -58,7 +60,8 @@ pub use switch::{Switch, SwitchToggled};
 pub use tabs::{TabColors, TabSelectionChanged, Tabs, TabsStyle};
 pub use tag::{Tag, TagAction};
 pub use text_area::{TextArea, TextAreaColors, TextAreaStateColors};
-pub(crate) use text_input::PointerTransparent;
+#[doc(hidden)]
+pub use text_input::PointerTransparent;
 pub use text_input::{
     ReadOnlyText, TextInput, TextInputAction, TextInputColors, TextInputStateColors,
 };

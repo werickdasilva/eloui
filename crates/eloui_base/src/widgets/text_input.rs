@@ -1,6 +1,6 @@
 //! Low-level themed text input widget.
 
-use xilem::masonry::{
+use masonry::{
     TextAlign,
     accesskit::{Node, Role},
     core::{
@@ -16,23 +16,23 @@ use xilem::masonry::{
     widgets::{TextArea as MasonryTextArea, TextInput as MasonryTextInput},
 };
 
-use crate::theme::FocusRing;
 use crate::widgets::PasswordText;
 use crate::widgets::paint_focus_ring_when;
-use xilem::dpi::PhysicalPosition;
+use eloui_theme::FocusRing;
+use masonry::dpi::PhysicalPosition;
 
 /// The background and border colors of a [`TextInput`] in one state.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextInputColors {
     /// The fill color inside the border.
-    pub background: xilem::Color,
+    pub background: masonry::peniko::Color,
     /// The border color.
-    pub border: xilem::Color,
+    pub border: masonry::peniko::Color,
 }
 
 impl TextInputColors {
     /// Creates background and border colors for one interaction state.
-    pub const fn new(background: xilem::Color, border: xilem::Color) -> Self {
+    pub const fn new(background: masonry::peniko::Color, border: masonry::peniko::Color) -> Self {
         Self { background, border }
     }
 }
@@ -82,7 +82,8 @@ pub enum TextInputAction {
 }
 
 /// A transparent wrapper that lets pointer events pass through an icon child.
-pub(crate) struct PointerTransparent {
+#[doc(hidden)]
+pub struct PointerTransparent {
     inner: WidgetPod<dyn Widget>,
 }
 
@@ -93,7 +94,8 @@ impl PointerTransparent {
         }
     }
 
-    pub(crate) fn child_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, dyn Widget> {
+    #[doc(hidden)]
+    pub fn child_mut<'t>(this: &'t mut WidgetMut<'_, Self>) -> WidgetMut<'t, dyn Widget> {
         this.ctx.get_mut(&mut this.widget.inner)
     }
 }
@@ -314,12 +316,12 @@ enum InnerKind {
 /// A single-line text input widget with themed colors and a focus ring.
 ///
 /// This widget wraps Masonry's
-/// [`TextInput`](xilem::masonry::widgets::TextInput): the child handles text
+/// [`TextInput`](masonry::widgets::TextInput): the child handles text
 /// editing, caret movement, selection and accessibility, while this widget
 /// paints the themed background, border, optional prefix/suffix icons,
 /// optional clear affordance and focus ring.
 ///
-/// The higher-level [`TextInputView`](crate::view::TextInputView) creates this
+/// The higher-level `eloui::view::TextInputView` creates this
 /// widget and supplies its initial text, typography and callbacks.
 pub struct TextInput {
     input: WidgetPod<dyn Widget>,
@@ -331,7 +333,7 @@ pub struct TextInput {
     password: bool,
     icon_gap: Length,
     clear_zone: Length,
-    clear_color: xilem::Color,
+    clear_color: masonry::peniko::Color,
     helper_gap: Length,
     helper_height: f64,
     colors: TextInputStateColors,
@@ -360,7 +362,7 @@ impl TextInput {
     /// Creates a password text input wrapping a [`PasswordText`].
     ///
     /// The inner widget's own id is used as the text area id, since
-    /// [`PasswordText`] handles editing and emits [`TextAction`](xilem::masonry::widgets::TextAction)
+    /// [`PasswordText`] handles editing and emits [`TextAction`](masonry::widgets::TextAction)
     /// directly rather than through a child text area.
     pub fn new_password(input: NewWidget<PasswordText>, colors: TextInputStateColors) -> Self {
         let text_area_id = input.id();
@@ -426,7 +428,7 @@ impl TextInput {
     }
 
     /// Sets the color used to paint the clear affordance.
-    pub fn clear_color(mut self, color: xilem::Color) -> Self {
+    pub fn clear_color(mut self, color: masonry::peniko::Color) -> Self {
         self.clear_color = color;
         self
     }
@@ -490,7 +492,8 @@ impl TextInput {
     }
 
     /// Returns a mutable reference to the prefix icon child, if present.
-    pub(crate) fn prefix_icon_mut<'t>(
+    #[doc(hidden)]
+    pub fn prefix_icon_mut<'t>(
         this: &'t mut WidgetMut<'_, Self>,
     ) -> Option<WidgetMut<'t, dyn Widget>> {
         let icon = this.widget.prefix_icon.as_mut()?;
@@ -498,7 +501,8 @@ impl TextInput {
     }
 
     /// Returns a mutable reference to the suffix icon child, if present.
-    pub(crate) fn suffix_icon_mut<'t>(
+    #[doc(hidden)]
+    pub fn suffix_icon_mut<'t>(
         this: &'t mut WidgetMut<'_, Self>,
     ) -> Option<WidgetMut<'t, dyn Widget>> {
         let icon = this.widget.suffix_icon.as_mut()?;
@@ -836,7 +840,7 @@ impl TextInput {
     }
 
     /// Updates the color of the clear affordance at runtime.
-    pub fn set_clear_color(this: &mut WidgetMut<'_, Self>, color: xilem::Color) {
+    pub fn set_clear_color(this: &mut WidgetMut<'_, Self>, color: masonry::peniko::Color) {
         if this.widget.clear_color != color {
             this.widget.clear_color = color;
             this.ctx.request_pre_paint();
@@ -1271,10 +1275,13 @@ impl Widget for TextInput {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xilem::masonry::widgets::Label;
+    use masonry::widgets::Label;
 
     fn test_colors() -> TextInputStateColors {
-        let state = TextInputColors::new(xilem::Color::TRANSPARENT, xilem::Color::TRANSPARENT);
+        let state = TextInputColors::new(
+            masonry::peniko::Color::TRANSPARENT,
+            masonry::peniko::Color::TRANSPARENT,
+        );
         TextInputStateColors::new(state, state, state, state, state)
     }
 
@@ -1303,13 +1310,13 @@ mod tests {
             .suffix_icon(Label::new("S").prepare().erased())
             .icon_gap(Length::px(8.0))
             .clear_zone(Length::px(24.0))
-            .clear_color(xilem::Color::BLACK)
+            .clear_color(masonry::peniko::Color::BLACK)
             .border_width(Length::px(2.0));
         assert!(input.prefix_icon.is_some());
         assert!(input.suffix_icon.is_some());
         assert_eq!(input.icon_gap, Length::px(8.0));
         assert_eq!(input.clear_zone, Length::px(24.0));
-        assert_eq!(input.clear_color, xilem::Color::BLACK);
+        assert_eq!(input.clear_color, masonry::peniko::Color::BLACK);
         assert_eq!(input.border_width, Length::px(2.0));
         assert_eq!(input.children_ids().len(), 3);
     }
@@ -1347,7 +1354,7 @@ mod tests {
         use super::*;
         use crate::widgets::PasswordText;
         use crate::widgets::test_support;
-        use xilem::masonry::{
+        use masonry::{
             core::{
                 PointerButton, TextEvent,
                 keyboard::{Key, NamedKey},

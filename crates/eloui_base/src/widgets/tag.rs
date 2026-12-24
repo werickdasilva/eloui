@@ -1,6 +1,6 @@
 //! Low-level themed tag widget.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action as AccessAction, Node, Role},
     core::{
         AccessCtx, AccessEvent, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
@@ -15,10 +15,8 @@ use xilem::masonry::{
     properties::ContentColor,
 };
 
-use crate::{
-    theme::FocusRing,
-    widgets::{ButtonStateColors, StatefulButtonColors, paint_focus_ring},
-};
+use crate::widgets::{ButtonStateColors, StatefulButtonColors, paint_focus_ring};
+use eloui_theme::FocusRing;
 
 /// The action emitted by a [`Tag`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +29,7 @@ pub enum TagAction {
 
 /// A compact interactive tag.
 ///
-/// The higher-level [`TagView`](crate::view::TagView) creates this widget and
+/// The higher-level `eloui::view::TagView` creates this widget and
 /// supplies its label, optional leading icon, state colors and metrics. The
 /// widget paints the tag itself and reserves a trailing close zone when it is
 /// closable.
@@ -595,13 +593,13 @@ impl Widget for Tag {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xilem::masonry::widgets::Label;
+    use masonry::widgets::Label;
 
     fn test_colors() -> StatefulButtonColors {
         let state = ButtonStateColors::new(
-            xilem::Color::TRANSPARENT,
-            xilem::Color::TRANSPARENT,
-            xilem::Color::BLACK,
+            masonry::peniko::Color::TRANSPARENT,
+            masonry::peniko::Color::TRANSPARENT,
+            masonry::peniko::Color::BLACK,
         );
         StatefulButtonColors::new(state, state, state, state)
     }
@@ -634,7 +632,7 @@ mod tests {
     mod interaction {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::{
+        use masonry::{
             core::{
                 PointerButton, TextEvent,
                 keyboard::{Key, NamedKey},
@@ -653,17 +651,14 @@ mod tests {
         }
 
         /// A point inside the widget's border box, in window coordinates.
-        fn point_in_widget(
-            harness: &xilem::masonry::testing::TestHarness<Tag>,
-            x_offset: f64,
-        ) -> Point {
+        fn point_in_widget(harness: &masonry::testing::TestHarness<Tag>, x_offset: f64) -> Point {
             let widget = harness.root_widget();
             let rect = widget.ctx().border_box();
             let transform = widget.ctx().window_transform();
             transform * Point::new(x_offset, rect.center().y)
         }
 
-        fn click_at(harness: &mut xilem::masonry::testing::TestHarness<Tag>, pos: Point) {
+        fn click_at(harness: &mut masonry::testing::TestHarness<Tag>, pos: Point) {
             harness.mouse_move(pos);
             harness.mouse_button_press(Some(PointerButton::Primary));
             harness.mouse_button_release(Some(PointerButton::Primary));

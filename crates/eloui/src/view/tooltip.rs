@@ -2,13 +2,11 @@
 
 use std::{marker::PhantomData, time::Duration};
 
-pub use crate::widgets::{OverlayAlign, OverlayPlacement, OverlaySide};
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
-        ThemeData, resolve_component,
-    },
-    widgets::{Tooltip as LowLevelTooltip, TooltipBubbleStyle},
+pub use eloui_base::widgets::{OverlayAlign, OverlayPlacement, OverlaySide};
+use eloui_base::widgets::{Tooltip as LowLevelTooltip, TooltipBubbleStyle};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
+    ThemeData, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx, WidgetView,
@@ -308,7 +306,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{theme::ColorRole, view::text};
+    use crate::view::text;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_inverse_surface_and_default_scale() {
@@ -383,7 +382,8 @@ mod tests {
             max_width: Some(Length::px(280.0)),
             delay: Duration::from_millis(150),
         };
-        let placement = OverlayPlacement::bottom().with_align(crate::widgets::OverlayAlign::Start);
+        let placement =
+            OverlayPlacement::bottom().with_align(eloui_base::widgets::OverlayAlign::Start);
         let view: TooltipView<_, (), ()> = tooltip(text("Hover me"), "Helpful text")
             .placement(placement)
             .theme(theme.clone())

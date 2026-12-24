@@ -28,11 +28,11 @@ view layer, and clarifies the public contract.
 
 **Tasks**:
 
-- [ ] Create `crates/eloui_base` and move `src/widgets/` plus shared widget
+- [x] Create `crates/eloui_base` and move `src/widgets/` plus shared widget
       infrastructure (`test_support`, shared helpers)
-- [ ] `eloui` depends on `eloui_base` and re-exports whatever is needed for
+- [x] `eloui` depends on `eloui_base` and re-exports whatever is needed for
       compatibility
-- [ ] Update internal imports, examples and tests
+- [x] Update internal imports, examples and tests
 - [ ] Publish `eloui_base` to crates.io and bump `eloui`'s version
 - [ ] Document the new split in CONTRIBUTING.md (widget in `eloui_base`,
       view in `eloui`)

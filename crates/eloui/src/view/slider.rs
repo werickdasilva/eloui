@@ -3,12 +3,12 @@
 use std::{marker::PhantomData, sync::Arc};
 
 use super::color::{darken, lighten, mix};
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, FocusRing, TextStyle, TextTheme, TextVariant,
-        ThemeData, focus_ring, resolve_component,
-    },
-    widgets::{Slider, SliderMoved, SliderStateColors, StatefulSliderColors, format_value},
+use eloui_base::widgets::{
+    Slider, SliderMoved, SliderStateColors, StatefulSliderColors, format_value,
+};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, FocusRing, TextStyle, TextTheme, TextVariant, ThemeData,
+    focus_ring, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx,
@@ -415,7 +415,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for SliderVie
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {

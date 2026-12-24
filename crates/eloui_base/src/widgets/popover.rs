@@ -14,8 +14,8 @@ use super::{
     Overlay, OverlayPlacement, ScrollArea,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedAnchorGeometry, SharedOpenState},
 };
-use crate::theme::{Color, TextStyle};
-use xilem::masonry::{
+use eloui_theme::{Color, TextStyle};
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ArcStr, ChildrenIds, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction,
@@ -334,7 +334,8 @@ impl Popover {
         this.ctx.request_accessibility_update();
     }
 
-    pub(crate) fn clear_open_on_attach(this: &mut WidgetMut<'_, Self>) {
+    #[doc(hidden)]
+    pub fn clear_open_on_attach(this: &mut WidgetMut<'_, Self>) {
         this.widget.open_on_attach = false;
     }
 
@@ -466,7 +467,8 @@ impl Popover {
     }
 
     /// Synchronizes all popover options in one widget mutation.
-    pub(crate) fn sync_options(
+    #[doc(hidden)]
+    pub fn sync_options(
         this: &mut WidgetMut<'_, Self>,
         text: ArcStr,
         title: ArcStr,
@@ -497,7 +499,8 @@ impl Popover {
     }
 
     /// Replaces a custom panel and synchronizes its placement options.
-    pub(crate) fn sync_custom_panel(
+    #[doc(hidden)]
+    pub fn sync_custom_panel(
         this: &mut WidgetMut<'_, Self>,
         panel: NewWidget<dyn Widget>,
         panel_style: PopoverPanelStyle,
@@ -1100,7 +1103,19 @@ mod tests {
     }
 
     fn style() -> PopoverPanelStyle {
-        PopoverPanelStyle::from(&crate::view::PopoverTheme::default())
+        let theme = eloui_theme::ThemeData::default();
+        PopoverPanelStyle {
+            background: Color::WHITE,
+            title_color: Color::BLACK,
+            body_color: Color::BLACK,
+            border_color: Color::BLACK,
+            border_width: Length::ZERO,
+            title_style: theme.text_style(eloui_theme::TextVariant::TitleMedium),
+            body_style: theme.text_style(eloui_theme::TextVariant::BodyMedium),
+            padding: Padding::ZERO,
+            corner_radius: Length::ZERO,
+            content_gap: Length::ZERO,
+        }
     }
 
     #[test]
@@ -1146,8 +1161,7 @@ mod tests {
 
     #[test]
     fn popover_builders_update_options() {
-        let placement =
-            OverlayPlacement::top().with_offset(xilem::masonry::kurbo::Vec2::new(2.0, -3.0));
+        let placement = OverlayPlacement::top().with_offset(masonry::kurbo::Vec2::new(2.0, -3.0));
         let popover = Popover::new(label("anchor"), "panel body", style())
             .title("Details")
             .placement(placement)
@@ -1176,7 +1190,7 @@ mod tests {
     mod focus {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::core::{PointerButton, TextEvent};
+        use masonry::core::{PointerButton, TextEvent};
 
         #[test]
         fn opening_popover_moves_focus_into_the_panel() {
@@ -1241,7 +1255,7 @@ mod tests {
     mod outside_click {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::{core::PointerButton, testing::TestHarness, widgets::Flex};
+        use masonry::{core::PointerButton, testing::TestHarness, widgets::Flex};
 
         /// Wraps the popover in a row with a spacer so it does not fill the
         /// window: as root it would cover the whole canvas and every click

@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use crate::theme::{Color, ColorScheme, ComponentTheme, ThemeData, resolve_component};
+use eloui_theme::{Color, ColorScheme, ComponentTheme, ThemeData, resolve_component};
 use xilem::{
     Pod, ViewCtx,
     core::{MessageCtx, MessageResult, Mut, Resource, View, ViewMarker},
@@ -261,7 +261,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for DividerVi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_outline_variant() {

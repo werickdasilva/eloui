@@ -3,14 +3,12 @@
 use std::{any::Any, marker::PhantomData, sync::Arc};
 
 use super::color::mix;
-pub use crate::widgets::AlertBannerColors;
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
-        ThemeData, resolve_component,
-    },
-    view::{ButtonSize, icon_button, scroll_area},
-    widgets::AlertBanner as LowLevelAlertBanner,
+use crate::view::{ButtonSize, icon_button, scroll_area};
+use eloui_base::widgets::AlertBanner as LowLevelAlertBanner;
+pub use eloui_base::widgets::AlertBannerColors;
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
+    ThemeData, resolve_component,
 };
 use xilem::{
     AnyWidgetView, Pod, ViewCtx, WidgetView,
@@ -560,7 +558,8 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{theme::ColorRole, view::button};
+    use crate::view::button;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {

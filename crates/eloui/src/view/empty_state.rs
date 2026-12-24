@@ -2,13 +2,11 @@
 
 use std::{any::Any, marker::PhantomData, sync::Arc};
 
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Spacing, TextStyle, TextTheme, TextVariant, ThemeData,
-        resolve_component,
-    },
-    view::alert_banner::{message_inner, rebuild_inner, styled_label, teardown_inner},
-    widgets::EmptyState as LowLevelEmptyState,
+use crate::view::alert_banner::{message_inner, rebuild_inner, styled_label, teardown_inner};
+use eloui_base::widgets::EmptyState as LowLevelEmptyState;
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Spacing, TextStyle, TextTheme, TextVariant, ThemeData,
+    resolve_component,
 };
 use xilem::{
     AnyWidgetView, Pod, ViewCtx, WidgetView,
@@ -299,7 +297,8 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{theme::ColorRole, view::text};
+    use crate::view::text;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors_and_scale() {

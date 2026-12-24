@@ -1,7 +1,7 @@
 //! A single-line password text widget.
 //!
 //! [`PasswordText`] is a drop-in alternative to Masonry's
-//! [`TextInput`](xilem::masonry::widgets::TextInput) for fields whose contents
+//! [`TextInput`](masonry::widgets::TextInput) for fields whose contents
 //! must be obscured. It keeps the real text in a [`PlainEditor`] for editing,
 //! selection and IME, and mirrors it into a second editor holding one bullet
 //! per character. All geometry — text, selection and caret — is taken from
@@ -14,7 +14,7 @@
 use std::any::TypeId;
 use std::mem::Discriminant;
 
-use xilem::masonry::{
+use masonry::{
     TextAlign,
     accesskit::{self, Node, Role},
     core::{
@@ -67,8 +67,8 @@ fn byte_of_char(text: &str, char_idx: usize) -> usize {
 
 /// A single-line text input that obscures its contents with bullets.
 ///
-/// This widget emits [`TextAction`](xilem::masonry::widgets::TextAction)s like Masonry's
-/// [`TextArea<true>`](xilem::masonry::widgets::TextArea): `Changed` carries
+/// This widget emits [`TextAction`](masonry::widgets::TextAction)s like Masonry's
+/// [`TextArea<true>`](masonry::widgets::TextArea): `Changed` carries
 /// the real text, `Entered` the real text on Enter, and `Cancelled` on
 /// Escape. It has no child text widget; pointer events are handled
 /// directly. The only child is an optional placeholder [`Label`].
@@ -340,7 +340,7 @@ impl PasswordText {
 
     /// Sets font styling for an active password field.
     ///
-    /// [`StyleProperty::Brush`]: xilem::masonry::parley::StyleProperty::Brush
+    /// [`StyleProperty::Brush`]: masonry::parley::StyleProperty::Brush
     #[track_caller]
     pub fn insert_style(
         this: &mut WidgetMut<'_, Self>,
@@ -356,7 +356,7 @@ impl PasswordText {
     /// Styles which are removed return to Parley's default values.
     /// In most cases, these are the defaults for this widget.
     ///
-    /// Of note, behaviour is unspecified for unsetting the [`FontSize`](xilem::masonry::parley::StyleProperty::FontSize).
+    /// Of note, behaviour is unspecified for unsetting the [`FontSize`](masonry::parley::StyleProperty::FontSize).
     pub fn retain_styles(
         this: &mut WidgetMut<'_, Self>,
         mut f: impl FnMut(&StyleProperty) -> bool,
@@ -375,7 +375,7 @@ impl PasswordText {
     /// the desired property and passing it to [`core::mem::discriminant`].
     /// Getting this discriminant is usually possible in a `const` context.
     ///
-    /// Of note, behaviour is unspecified for unsetting the [`FontSize`](xilem::masonry::parley::StyleProperty::FontSize).
+    /// Of note, behaviour is unspecified for unsetting the [`FontSize`](masonry::parley::StyleProperty::FontSize).
     pub fn remove_style(
         this: &mut WidgetMut<'_, Self>,
         property: Discriminant<StyleProperty>,
@@ -440,14 +440,14 @@ impl PasswordText {
     }
 }
 
-impl xilem::masonry::core::UsesProperty<CaretColor> for PasswordText {}
-impl xilem::masonry::core::UsesProperty<ContentColor> for PasswordText {}
-impl xilem::masonry::core::UsesProperty<SelectionColor> for PasswordText {}
-impl xilem::masonry::core::UsesProperty<PlaceholderColor> for PasswordText {}
+impl masonry::core::UsesProperty<CaretColor> for PasswordText {}
+impl masonry::core::UsesProperty<ContentColor> for PasswordText {}
+impl masonry::core::UsesProperty<SelectionColor> for PasswordText {}
+impl masonry::core::UsesProperty<PlaceholderColor> for PasswordText {}
 
 // --- MARK: IMPL WIDGET
 impl Widget for PasswordText {
-    type Action = xilem::masonry::widgets::TextAction;
+    type Action = masonry::widgets::TextAction;
 
     fn on_pointer_event(
         &mut self,
@@ -662,18 +662,16 @@ impl Widget for PasswordText {
                         edited = true;
                     }
                     Key::Named(NamedKey::Enter) => {
-                        ctx.submit_action::<Self::Action>(
-                            xilem::masonry::widgets::TextAction::Entered(self.current_text()),
-                        );
+                        ctx.submit_action::<Self::Action>(masonry::widgets::TextAction::Entered(
+                            self.current_text(),
+                        ));
                     }
                     Key::Named(NamedKey::Tab) => {
                         // Intentionally do nothing so that tabbing works.
                         return;
                     }
                     Key::Named(NamedKey::Escape) => {
-                        ctx.submit_action::<Self::Action>(
-                            xilem::masonry::widgets::TextAction::Cancelled,
-                        );
+                        ctx.submit_action::<Self::Action>(masonry::widgets::TextAction::Cancelled);
                     }
                     Key::Character(text) if self.editable => {
                         let text = strip_line_breaks(text);
@@ -695,9 +693,9 @@ impl Widget for PasswordText {
                 let new_generation = self.editor.generation();
                 if new_generation != self.rendered_generation {
                     if edited {
-                        ctx.submit_action::<Self::Action>(
-                            xilem::masonry::widgets::TextAction::Changed(self.current_text()),
-                        );
+                        ctx.submit_action::<Self::Action>(masonry::widgets::TextAction::Changed(
+                            self.current_text(),
+                        ));
                         ctx.request_layout();
                     } else {
                         ctx.request_render();
@@ -746,9 +744,9 @@ impl Widget for PasswordText {
                     self.sync_display(fctx, lctx);
                 }
                 if edited {
-                    ctx.submit_action::<Self::Action>(
-                        xilem::masonry::widgets::TextAction::Changed(self.current_text()),
-                    );
+                    ctx.submit_action::<Self::Action>(masonry::widgets::TextAction::Changed(
+                        self.current_text(),
+                    ));
                 }
 
                 let new_generation = self.editor.generation();
@@ -769,9 +767,9 @@ impl Widget for PasswordText {
 
                     let new_generation = self.editor.generation();
                     if new_generation != self.rendered_generation {
-                        ctx.submit_action::<Self::Action>(
-                            xilem::masonry::widgets::TextAction::Changed(self.current_text()),
-                        );
+                        ctx.submit_action::<Self::Action>(masonry::widgets::TextAction::Changed(
+                            self.current_text(),
+                        ));
                         ctx.request_layout();
                         self.rendered_generation = new_generation;
                     }
@@ -1043,11 +1041,11 @@ impl Widget for PasswordText {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::masonry::core::{
+    use masonry::core::{
         PointerButton, TextEvent,
         keyboard::{Key, NamedKey},
     };
-    use xilem::masonry::widgets::TextAction;
+    use masonry::widgets::TextAction;
 
     #[test]
     fn display_editor_masks_real_text() {

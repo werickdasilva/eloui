@@ -2,12 +2,12 @@
 
 use std::{marker::PhantomData, sync::Arc};
 
-use crate::{
-    theme::{
-        Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle,
-        TextTheme, TextVariant, ThemeData, focus_ring, resolve_component,
-    },
-    widgets::{ListItemColors, ListSelectionChanged, ListView as ThemedListView, ListViewStyle},
+use eloui_base::widgets::{
+    ListItemColors, ListSelectionChanged, ListView as ThemedListView, ListViewStyle,
+};
+use eloui_theme::{
+    Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle,
+    TextTheme, TextVariant, ThemeData, focus_ring, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx,

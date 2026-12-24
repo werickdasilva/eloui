@@ -19,8 +19,8 @@ use super::{
     Overlay, OverlayAlign, OverlayPlacement, OverlaySide, ScrollArea, Surface, SurfaceStyle,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedOpenState},
 };
-use crate::theme::Color;
-use xilem::masonry::{
+use eloui_theme::Color;
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
@@ -161,7 +161,8 @@ impl Toast {
 
     /// Clears a pending open-on-attach request, e.g. when the view's desired
     /// open state changes before the timer fires.
-    pub(crate) fn clear_open_on_attach(this: &mut WidgetMut<'_, Self>) {
+    #[doc(hidden)]
+    pub fn clear_open_on_attach(this: &mut WidgetMut<'_, Self>) {
         this.widget.open_on_attach = false;
     }
 
@@ -290,7 +291,8 @@ impl Toast {
     /// The open state and running auto-dismiss timer are preserved unless the
     /// duration itself changes.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn sync_panel(
+    #[doc(hidden)]
+    pub fn sync_panel(
         this: &mut WidgetMut<'_, Self>,
         panel: NewWidget<dyn Widget>,
         panel_style: ToastPanelStyle,
@@ -581,11 +583,11 @@ impl Widget for ToastSurface {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use std::sync::Mutex;
-    use xilem::masonry::{
+    use masonry::{
         core::WidgetTag,
         widgets::{Button, Label},
     };
+    use std::sync::Mutex;
 
     const CONTENT_TAG: WidgetTag<Button> = WidgetTag::named("toast_content");
 
@@ -736,13 +738,13 @@ mod tests {
         harness.render();
         // Top-left corner is far from the bottom-end panel.
         harness.mouse_move(Point::new(5.0, 5.0));
-        harness.mouse_button_press(Some(xilem::masonry::core::PointerButton::Primary));
-        harness.mouse_button_release(Some(xilem::masonry::core::PointerButton::Primary));
+        harness.mouse_button_press(Some(masonry::core::PointerButton::Primary));
+        harness.mouse_button_release(Some(masonry::core::PointerButton::Primary));
         harness.edit_root_widget(|widget| assert!(Toast::is_open(&widget)));
 
         harness.mouse_move(Point::new(390.0, 290.0));
-        harness.mouse_button_press(Some(xilem::masonry::core::PointerButton::Primary));
-        harness.mouse_button_release(Some(xilem::masonry::core::PointerButton::Primary));
+        harness.mouse_button_press(Some(masonry::core::PointerButton::Primary));
+        harness.mouse_button_release(Some(masonry::core::PointerButton::Primary));
         harness.edit_root_widget(|widget| assert!(Toast::is_open(&widget)));
     }
 

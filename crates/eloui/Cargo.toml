@@ -12,9 +12,10 @@ repository.workspace = true
 
 [dependencies]
 xilem.workspace = true
+eloui_base.workspace = true
 eloui_icon.workspace = true
 eloui_theme.workspace = true
 
 [dev-dependencies]
-masonry = { version = "0.5.0", features = ["testing"] }
+masonry = { workspace = true, features = ["testing"] }
 eloui_icons.workspace = true

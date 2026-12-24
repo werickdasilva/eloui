@@ -3,11 +3,9 @@
 use std::{marker::PhantomData, time::Duration};
 
 use super::color::mix;
-pub use crate::widgets::SpinnerColors;
-use crate::{
-    theme::{ColorScheme, ComponentTheme, Spacing, ThemeData, resolve_component},
-    widgets::Spinner as LowLevelSpinner,
-};
+use eloui_base::widgets::Spinner as LowLevelSpinner;
+pub use eloui_base::widgets::SpinnerColors;
+use eloui_theme::{ColorScheme, ComponentTheme, Spacing, ThemeData, resolve_component};
 use xilem::{
     Pod, ViewCtx,
     core::{MessageCtx, MessageResult, Mut, Resource, View, ViewMarker},
@@ -238,7 +236,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for SpinnerVi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors_and_spacing() {

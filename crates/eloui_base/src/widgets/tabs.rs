@@ -1,6 +1,6 @@
 //! Low-level themed tabs widget.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action as AccessAction, Node, Role},
     core::{
         AccessCtx, AccessEvent, ArcStr, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
@@ -17,10 +17,8 @@ use xilem::masonry::{
     widgets::Label as MasonryLabel,
 };
 
-use crate::{
-    theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant},
-    widgets::paint_focus_ring,
-};
+use crate::widgets::paint_focus_ring;
+use eloui_theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant};
 
 /// The action emitted by [`Tabs`] when the user selects a tab.
 ///
@@ -272,7 +270,8 @@ impl Tabs {
     }
 
     /// Runs a callback with mutable access to the internal panel content.
-    pub(crate) fn with_content_mut<R>(
+    #[doc(hidden)]
+    pub fn with_content_mut<R>(
         this: &mut WidgetMut<'_, Self>,
         f: impl FnOnce(WidgetMut<'_, dyn Widget>) -> R,
     ) -> R {
@@ -969,7 +968,7 @@ impl Widget for TabPanel {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::masonry::testing::TestHarness;
+    use masonry::testing::TestHarness;
 
     fn test_style() -> TabsStyle {
         TabsStyle::default()
@@ -1235,7 +1234,7 @@ mod tests {
 
         #[test]
         fn access_click_selects_tab() {
-            use xilem::masonry::accesskit::{ActionRequest, NodeId, TreeId};
+            use masonry::accesskit::{ActionRequest, NodeId, TreeId};
 
             let mut harness = test_support::harness(test_tabs(Some(0)));
             let mut id = None;

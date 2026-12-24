@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action as AccessAction, HasPopup, Node, Role},
     core::{
         AccessCtx, AccessEvent, ArcStr, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
@@ -23,10 +23,8 @@ use super::{
     Overlay, OverlayAlign, OverlayPlacement, ScrollArea,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedAnchorGeometry, SharedOpenState},
 };
-use crate::{
-    theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant},
-    widgets::paint_focus_ring,
-};
+use crate::widgets::paint_focus_ring;
+use eloui_theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant};
 
 /// Stroke width of the dropdown chevron, in pixels.
 const CHEVRON_STROKE_WIDTH: f64 = 1.5;
@@ -843,7 +841,7 @@ impl Widget for MenuPanel {
 /// menu. Separators and disabled entries are skipped during keyboard
 /// navigation and cannot be activated.
 ///
-/// The higher-level [`MenuView`](crate::view::MenuView) creates this widget
+/// The higher-level `eloui::view::MenuView` creates this widget
 /// and maps action indices to application callbacks.
 pub struct Menu {
     label: WidgetPod<MasonryLabel>,
@@ -1705,7 +1703,7 @@ impl Widget for Menu {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::masonry::testing::TestHarness;
+    use masonry::testing::TestHarness;
 
     fn test_menu(entries: Vec<MenuEntry>) -> Menu {
         Menu::new(NewWidget::new(MasonryLabel::new("Actions")), entries)
@@ -1924,7 +1922,7 @@ mod tests {
     }
 
     fn access_click_panel_item(harness: &mut TestHarness<Menu>, item_index: usize) {
-        use xilem::masonry::accesskit::{ActionRequest, NodeId, TreeId};
+        use masonry::accesskit::{ActionRequest, NodeId, TreeId};
 
         let ids = panel_action_ids(harness);
         let (id, _) = ids[item_index];
@@ -1959,7 +1957,7 @@ mod tests {
 
     #[test]
     fn access_click_toggles_menu_trigger() {
-        use xilem::masonry::accesskit::{ActionRequest, NodeId, TreeId};
+        use masonry::accesskit::{ActionRequest, NodeId, TreeId};
 
         let mut harness = test_support::harness(test_menu(sample_entries()));
         let mut id = None;

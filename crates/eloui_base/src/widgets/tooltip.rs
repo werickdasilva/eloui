@@ -9,8 +9,8 @@
 use std::time::Duration;
 
 use super::{Overlay, OverlayPlacement, overlay::SharedAnchorGeometry};
-use crate::theme::{Color, TextStyle};
-use xilem::masonry::{
+use eloui_theme::{Color, TextStyle};
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ArcStr, ChildrenIds, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction,
@@ -239,7 +239,8 @@ impl Tooltip {
     }
 
     /// Synchronizes all tooltip options in one widget mutation.
-    pub(crate) fn sync_options(
+    #[doc(hidden)]
+    pub fn sync_options(
         this: &mut WidgetMut<'_, Self>,
         text: ArcStr,
         bubble_style: TooltipBubbleStyle,
@@ -469,7 +470,7 @@ impl Widget for Tooltip {
         ctx: &mut MeasureCtx<'_>,
         _props: &PropertiesRef<'_>,
         axis: Axis,
-        _len_req: xilem::masonry::layout::LenReq,
+        _len_req: masonry::layout::LenReq,
         cross_length: Option<Length>,
     ) -> Length {
         ctx.redirect_measurement(&mut self.content, axis, cross_length)
@@ -548,7 +549,16 @@ mod tests {
     }
 
     fn style() -> TooltipBubbleStyle {
-        TooltipBubbleStyle::from(&crate::view::TooltipTheme::default())
+        let theme = eloui_theme::ThemeData::default();
+        TooltipBubbleStyle {
+            background: Color::WHITE,
+            foreground: Color::BLACK,
+            border_color: Color::BLACK,
+            border_width: Length::ZERO,
+            label_style: theme.text_style(eloui_theme::TextVariant::LabelMedium),
+            padding: Padding::ZERO,
+            corner_radius: Length::ZERO,
+        }
     }
 
     #[test]
@@ -567,8 +577,7 @@ mod tests {
 
     #[test]
     fn tooltip_builders_update_options() {
-        let placement =
-            OverlayPlacement::bottom().with_offset(xilem::masonry::kurbo::Vec2::new(2.0, 3.0));
+        let placement = OverlayPlacement::bottom().with_offset(masonry::kurbo::Vec2::new(2.0, 3.0));
         let tooltip = Tooltip::new(label("anchor"), "tooltip", style())
             .delay(Duration::from_millis(50))
             .placement(placement)
@@ -587,7 +596,7 @@ mod tests {
     mod focus {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::{testing::TestHarness, widgets::Button};
+        use masonry::{testing::TestHarness, widgets::Button};
 
         fn tooltip_harness() -> TestHarness<Tooltip> {
             let tooltip = Tooltip::new(
@@ -658,7 +667,7 @@ mod tests {
     mod anchor_tracking {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::{
+        use masonry::{
             core::WidgetId,
             testing::TestHarness,
             widgets::{Button, Flex, Label},
@@ -758,7 +767,7 @@ mod tests {
         }
 
         fn flex_tooltip_harness(
-            sibling: xilem::masonry::core::NewWidget<Label>,
+            sibling: masonry::core::NewWidget<Label>,
         ) -> (TestHarness<Flex>, WidgetId) {
             let tooltip = Tooltip::new(
                 Button::new(label("anchor")).prepare().erased(),

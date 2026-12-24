@@ -2,9 +2,9 @@
 
 use std::{marker::PhantomData, time::Duration};
 
-use crate::{
-    theme::{Color, ColorScheme, ComponentTheme, Radius, Spacing, ThemeData, resolve_component},
-    widgets::{ScrollArea, ScrollAreaStyle},
+use eloui_base::widgets::{ScrollArea, ScrollAreaStyle};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Radius, Spacing, ThemeData, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx, WidgetView,
@@ -338,7 +338,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{theme::ColorRole, view::text};
+    use crate::view::text;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_on_surface_variant_and_default_scales() {

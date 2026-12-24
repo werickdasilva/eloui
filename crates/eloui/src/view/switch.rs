@@ -3,12 +3,10 @@
 use std::{marker::PhantomData, sync::Arc};
 
 use super::color::{darken, lighten};
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, FocusRing, TextStyle, TextTheme, TextVariant,
-        ThemeData, focus_ring, resolve_component,
-    },
-    widgets::{ButtonStateColors, StatefulButtonColors, Switch, SwitchToggled},
+use eloui_base::widgets::{ButtonStateColors, StatefulButtonColors, Switch, SwitchToggled};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, FocusRing, TextStyle, TextTheme, TextVariant, ThemeData,
+    focus_ring, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx,
@@ -356,7 +354,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for SwitchVie
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {

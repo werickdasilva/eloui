@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
@@ -15,7 +15,8 @@ use xilem::masonry::{
     widgets::Label as MasonryLabel,
 };
 
-use crate::{theme::Color, widgets::spinner::advance_phase};
+use crate::widgets::spinner::advance_phase;
+use eloui_theme::Color;
 
 /// The shape of a [`Progress`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -45,7 +46,7 @@ impl ProgressColors {
 
 /// A non-interactive progress indicator, linear or circular.
 ///
-/// The higher-level [`ProgressView`](crate::view::ProgressView) creates this
+/// The higher-level `eloui::view::ProgressView` creates this
 /// widget and supplies its value, colors and metrics. The widget paints a
 /// rounded track and the filled portion for the clamped `0.0..=1.0` value.
 /// In [`indeterminate`](Self::indeterminate) mode it instead animates an
@@ -58,8 +59,8 @@ pub struct Progress {
     indeterminate_duration: Duration,
     phase: f64,
     colors: ProgressColors,
-    label_color: xilem::Color,
-    label_disabled_color: xilem::Color,
+    label_color: masonry::peniko::Color,
+    label_disabled_color: masonry::peniko::Color,
     has_label: bool,
     label_gap: Length,
     /// Width of the bar area assigned by the last layout; only used by the
@@ -84,8 +85,8 @@ impl Progress {
             indeterminate_duration: Duration::from_millis(1600),
             phase: 0.0,
             colors,
-            label_color: xilem::Color::BLACK,
-            label_disabled_color: xilem::Color::BLACK,
+            label_color: masonry::peniko::Color::BLACK,
+            label_disabled_color: masonry::peniko::Color::BLACK,
             has_label: false,
             label_gap: Length::px(8.0),
             track_width: 0.0,
@@ -162,14 +163,18 @@ impl Progress {
     }
 
     /// Sets the label text colors for the normal and disabled states.
-    pub fn label_colors(mut self, color: xilem::Color, disabled_color: xilem::Color) -> Self {
+    pub fn label_colors(
+        mut self,
+        color: masonry::peniko::Color,
+        disabled_color: masonry::peniko::Color,
+    ) -> Self {
         self.label_color = color;
         self.label_disabled_color = disabled_color;
         self
     }
 
     /// Replaces the label child widget (usually a styled
-    /// [`Label`](xilem::masonry::widgets::Label)).
+    /// [`Label`](masonry::widgets::Label)).
     pub fn label_widget(mut self, label: NewWidget<dyn Widget>) -> Self {
         self.label = label.to_pod();
         self
@@ -266,8 +271,8 @@ impl Progress {
     /// Updates the label colors at runtime.
     pub fn set_label_colors(
         this: &mut WidgetMut<'_, Self>,
-        color: xilem::Color,
-        disabled_color: xilem::Color,
+        color: masonry::peniko::Color,
+        disabled_color: masonry::peniko::Color,
     ) {
         if this.widget.label_color != color || this.widget.label_disabled_color != disabled_color {
             this.widget.label_color = color;
@@ -281,7 +286,7 @@ impl Progress {
         this.ctx.get_mut(&mut this.widget.label)
     }
 
-    fn label_color(&self, is_disabled: bool) -> xilem::Color {
+    fn label_color(&self, is_disabled: bool) -> masonry::peniko::Color {
         if is_disabled {
             self.label_disabled_color
         } else {

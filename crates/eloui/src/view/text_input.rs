@@ -2,15 +2,13 @@
 
 use std::{any::Any, marker::PhantomData, sync::Arc};
 
-use crate::{
-    theme::{
-        Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Spacing, TextStyle, TextTheme,
-        TextVariant, ThemeData, focus_ring, resolve_component,
-    },
-    widgets::{
-        PasswordText, PointerTransparent, ReadOnlyText, TextInput as ThemedTextInput,
-        TextInputAction, TextInputColors, TextInputStateColors,
-    },
+use eloui_base::widgets::{
+    PasswordText, PointerTransparent, ReadOnlyText, TextInput as ThemedTextInput, TextInputAction,
+    TextInputColors, TextInputStateColors,
+};
+use eloui_theme::{
+    Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Spacing, TextStyle, TextTheme,
+    TextVariant, ThemeData, focus_ring, resolve_component,
 };
 use xilem::{
     AnyWidgetView, Pod, TextAlign, ViewCtx, WidgetView,
@@ -1000,7 +998,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
     use xilem::view::label;
 
     #[test]

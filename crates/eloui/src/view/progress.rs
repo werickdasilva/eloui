@@ -3,13 +3,11 @@
 use std::marker::PhantomData;
 
 use super::color::mix;
-pub use crate::widgets::{ProgressColors, ProgressShape};
-use crate::{
-    theme::{
-        ColorScheme, ComponentTheme, Spacing, TextStyle, TextTheme, TextVariant, ThemeData,
-        resolve_component,
-    },
-    widgets::Progress as LowLevelProgress,
+use eloui_base::widgets::Progress as LowLevelProgress;
+pub use eloui_base::widgets::{ProgressColors, ProgressShape};
+use eloui_theme::{
+    ColorScheme, ComponentTheme, Spacing, TextStyle, TextTheme, TextVariant, ThemeData,
+    resolve_component,
 };
 use xilem::{
     Pod, ViewCtx,
@@ -40,7 +38,7 @@ pub struct ProgressTheme {
     /// Typography of the percentage label.
     pub label_style: TextStyle,
     /// Label color while disabled.
-    pub label_disabled_color: crate::theme::Color,
+    pub label_disabled_color: eloui_theme::Color,
     /// Gap between the indicator and the label.
     pub label_gap: Length,
 }
@@ -391,7 +389,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ProgressV
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors_and_spacing() {

@@ -2,15 +2,13 @@
 
 use std::{marker::PhantomData, sync::Arc};
 
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
-        ThemeData, focus_ring, resolve_component,
-    },
-    view::button::{ButtonSize, ButtonTheme, ButtonVariant},
-    widgets::{
-        Button, OverlayPlacement, Popover as LowLevelPopover, PopoverOptions, PopoverPanelStyle,
-    },
+use crate::view::button::{ButtonSize, ButtonTheme, ButtonVariant};
+use eloui_base::widgets::{
+    Button, OverlayPlacement, Popover as LowLevelPopover, PopoverOptions, PopoverPanelStyle,
+};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
+    ThemeData, focus_ring, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx, WidgetView,
@@ -979,7 +977,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{theme::ColorRole, view::button};
+    use crate::view::button;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_surface_container_and_default_scale() {
@@ -1144,7 +1143,8 @@ mod tests {
             max_width: Some(Length::px(280.0)),
             max_height: Some(Length::px(220.0)),
         };
-        let placement = OverlayPlacement::top().with_align(crate::widgets::OverlayAlign::Start);
+        let placement =
+            OverlayPlacement::top().with_align(eloui_base::widgets::OverlayAlign::Start);
         let view: PopoverView<_, (), ()> = popover(button("Open").secondary(), "Panel body")
             .title("Panel title")
             .placement(placement)

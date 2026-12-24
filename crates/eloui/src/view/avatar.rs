@@ -2,13 +2,11 @@
 
 use std::marker::PhantomData;
 
-pub use crate::widgets::AvatarColors;
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
-        ThemeData, resolve_component,
-    },
-    widgets::{Avatar as LowLevelAvatar, AvatarGroup as LowLevelAvatarGroup},
+pub use eloui_base::widgets::AvatarColors;
+use eloui_base::widgets::{Avatar as LowLevelAvatar, AvatarGroup as LowLevelAvatarGroup};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
+    ThemeData, resolve_component,
 };
 use xilem::{
     ImageBrush, Pod, ViewCtx,
@@ -480,7 +478,7 @@ pub struct AvatarGroupView<Seq> {
 impl<Seq> AvatarGroupView<Seq> {
     /// Sets how much each avatar overlaps the previous one.
     ///
-    /// Defaults to the [`AvatarGroup`](crate::widgets::AvatarGroup) widget's
+    /// Defaults to the [`AvatarGroup`](eloui_base::widgets::AvatarGroup) widget's
     /// built-in overlap when unset.
     pub fn overlap(mut self, overlap: Length) -> Self {
         self.overlap = Some(overlap);
@@ -726,7 +724,7 @@ impl ElementSplice<AvatarGroupElement> for AvatarGroupSplice<'_, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {

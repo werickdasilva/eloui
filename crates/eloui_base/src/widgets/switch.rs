@@ -1,6 +1,6 @@
 //! Low-level themed switch widget.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action as AccessAction, Node, Role, Toggled},
     core::{
         AccessCtx, AccessEvent, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
@@ -15,10 +15,8 @@ use xilem::masonry::{
     properties::{ContentColor, types::AnimatedF32},
 };
 
-use crate::{
-    theme::FocusRing,
-    widgets::{Button, ButtonStateColors, StatefulButtonColors, paint_focus_ring},
-};
+use crate::widgets::{Button, ButtonStateColors, StatefulButtonColors, paint_focus_ring};
+use eloui_theme::FocusRing;
 
 /// Duration of the thumb slide animation, in milliseconds.
 const THUMB_SLIDE_MILLIS: f32 = 200.0;
@@ -44,8 +42,8 @@ pub struct Switch {
     thumb_position: AnimatedF32,
     unchecked_colors: StatefulButtonColors,
     checked_colors: StatefulButtonColors,
-    label_color: xilem::Color,
-    label_disabled_color: xilem::Color,
+    label_color: masonry::peniko::Color,
+    label_disabled_color: masonry::peniko::Color,
     track_width: Length,
     track_height: Length,
     thumb_size: Length,
@@ -73,8 +71,8 @@ impl Switch {
             thumb_position: AnimatedF32::stable(0.0),
             unchecked_colors: unchecked,
             checked_colors: checked,
-            label_color: xilem::Color::BLACK,
-            label_disabled_color: xilem::Color::BLACK,
+            label_color: masonry::peniko::Color::BLACK,
+            label_disabled_color: masonry::peniko::Color::BLACK,
             track_width: Length::px(52.0),
             track_height: Length::px(32.0),
             thumb_size: Length::px(24.0),
@@ -97,7 +95,11 @@ impl Switch {
     }
 
     /// Sets the label text colors for the normal and disabled states.
-    pub fn label_colors(mut self, color: xilem::Color, disabled_color: xilem::Color) -> Self {
+    pub fn label_colors(
+        mut self,
+        color: masonry::peniko::Color,
+        disabled_color: masonry::peniko::Color,
+    ) -> Self {
         self.label_color = color;
         self.label_disabled_color = disabled_color;
         self
@@ -175,8 +177,8 @@ impl Switch {
     /// Updates the label colors at runtime.
     pub fn set_label_colors(
         this: &mut WidgetMut<'_, Self>,
-        color: xilem::Color,
-        disabled_color: xilem::Color,
+        color: masonry::peniko::Color,
+        disabled_color: masonry::peniko::Color,
     ) {
         if this.widget.label_color != color || this.widget.label_disabled_color != disabled_color {
             this.widget.label_color = color;
@@ -257,7 +259,7 @@ impl Switch {
         Button::state_colors(is_disabled, is_active, is_hovered, colors)
     }
 
-    fn label_color(&self, is_disabled: bool) -> xilem::Color {
+    fn label_color(&self, is_disabled: bool) -> masonry::peniko::Color {
         if self.disabled || is_disabled {
             self.label_disabled_color
         } else {
@@ -562,7 +564,7 @@ impl Widget for Switch {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::masonry::core::{PointerButton, TextEvent, keyboard::Key};
+    use masonry::core::{PointerButton, TextEvent, keyboard::Key};
 
     fn switch(disabled: bool) -> Switch {
         Switch::new(

@@ -2,16 +2,14 @@
 
 use std::{marker::PhantomData, sync::Arc};
 
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
-        ThemeData, resolve_component,
-    },
-    view::{
-        PanelControls, PopoverPanelBuilder, PopoverTheme,
-        button::{ButtonSize, ButtonVariant},
-    },
-    widgets::{Dialog as LowLevelDialog, PopoverPanelStyle},
+use crate::view::{
+    PanelControls, PopoverPanelBuilder, PopoverTheme,
+    button::{ButtonSize, ButtonVariant},
+};
+use eloui_base::widgets::{Dialog as LowLevelDialog, PopoverPanelStyle};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
+    ThemeData, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx, WidgetView,
@@ -635,7 +633,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{theme::ColorRole, view::text};
+    use crate::view::text;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_surface_container_and_default_scale() {

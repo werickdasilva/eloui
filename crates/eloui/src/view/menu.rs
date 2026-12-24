@@ -2,12 +2,10 @@
 
 use std::{marker::PhantomData, sync::Arc};
 
-use crate::{
-    theme::{
-        Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle,
-        TextTheme, TextVariant, ThemeData, focus_ring, resolve_component,
-    },
-    widgets::{Menu, MenuAction, MenuItemColors, MenuStyle, MenuTriggerColors},
+use eloui_base::widgets::{Menu, MenuAction, MenuItemColors, MenuStyle, MenuTriggerColors};
+use eloui_theme::{
+    Color, ColorRole, ColorScheme, ComponentTheme, FocusRing, Radius, Spacing, TextStyle,
+    TextTheme, TextVariant, ThemeData, focus_ring, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx,
@@ -21,7 +19,7 @@ use xilem::{
     },
 };
 
-pub use crate::widgets::MenuEntry;
+pub use eloui_base::widgets::MenuEntry;
 
 /// Creates an activatable entry for [`menu`].
 pub fn menu_item(label: impl Into<ArcStr>) -> MenuEntry {

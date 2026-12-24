@@ -1,6 +1,6 @@
 //! Low-level themed list view widget.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action as AccessAction, Node, Role},
     core::{
         AccessCtx, AccessEvent, ArcStr, ChildrenIds, CursorIcon, EventCtx, LayoutCtx, MeasureCtx,
@@ -17,10 +17,8 @@ use xilem::masonry::{
     widgets::Label as MasonryLabel,
 };
 
-use crate::{
-    theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant},
-    widgets::paint_focus_ring,
-};
+use crate::widgets::paint_focus_ring;
+use eloui_theme::{Color, ColorScheme, FocusRing, TextStyle, TextTheme, TextVariant};
 
 /// The action emitted by [`ListView`] when the user selects a row.
 ///
@@ -356,7 +354,7 @@ impl Widget for ListItem {
 /// and a focus ring.
 ///
 /// The widget renders every item as a child row and scrolls when placed inside
-/// a [`ScrollArea`](crate::view::scroll_area). Clicking a row, or pressing the
+/// an `eloui::view::scroll_area`. Clicking a row, or pressing the
 /// arrow/Home/End keys while focused, emits a [`ListSelectionChanged`] action
 /// with the requested index. The widget is controlled: `selected` is supplied
 /// by the parent and does not change until the parent updates it through
@@ -365,7 +363,7 @@ impl Widget for ListItem {
 /// Virtualization is intentionally out of scope for now; all rows are created
 /// eagerly.
 ///
-/// The higher-level [`ListViewView`](crate::view::ListViewView) creates this
+/// The higher-level `eloui::view::ListViewView` creates this
 /// widget from text items and maps indices to app state.
 pub struct ListView {
     items: Vec<ArcStr>,
@@ -518,7 +516,7 @@ impl ListView {
         this.ctx.request_accessibility_update();
     }
 
-    fn index_for_target(&self, target: xilem::masonry::core::WidgetId) -> Option<usize> {
+    fn index_for_target(&self, target: masonry::core::WidgetId) -> Option<usize> {
         self.children.iter().position(|child| child.id() == target)
     }
 
@@ -785,7 +783,7 @@ impl Widget for ListView {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::masonry::testing::TestHarness;
+    use masonry::testing::TestHarness;
 
     fn test_style() -> ListViewStyle {
         ListViewStyle::default()
@@ -1027,7 +1025,7 @@ mod tests {
 
         #[test]
         fn access_click_selects_option() {
-            use xilem::masonry::accesskit::{ActionRequest, NodeId, TreeId};
+            use masonry::accesskit::{ActionRequest, NodeId, TreeId};
 
             let mut harness = test_support::harness(test_list(Some(0)));
             let mut id = None;

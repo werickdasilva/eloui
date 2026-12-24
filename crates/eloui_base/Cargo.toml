@@ -1,0 +1,17 @@
+[package]
+name = "eloui_base"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Masonry widgets backing the eloui component library, usable standalone in Xilem apps."
+keywords = ["gui", "ui", "widgets", "xilem", "masonry"]
+categories = ["gui"]
+repository.workspace = true
+
+[dependencies]
+masonry.workspace = true
+eloui_theme.workspace = true
+
+[dev-dependencies]
+masonry = { workspace = true, features = ["testing"] }

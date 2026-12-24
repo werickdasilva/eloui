@@ -1,6 +1,6 @@
 //! Low-level themed multiline text area widget.
 
-use xilem::masonry::{
+use masonry::{
     TextAlign,
     accesskit::{Node, Role},
     core::{
@@ -17,23 +17,23 @@ use xilem::masonry::{
     widgets::{InsertNewline, Label, TextArea as MasonryTextArea, TextInput as MasonryTextInput},
 };
 
-use crate::theme::{FocusRing, TextStyle};
 use crate::widgets::ReadOnlyText;
 use crate::widgets::paint_focus_ring_when;
 use crate::widgets::text_input::wrap_icon;
+use eloui_theme::{FocusRing, TextStyle};
 
 /// The background and border colors of a [`TextArea`] in one state.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextAreaColors {
     /// The fill color inside the border.
-    pub background: xilem::Color,
+    pub background: masonry::peniko::Color,
     /// The border color.
-    pub border: xilem::Color,
+    pub border: masonry::peniko::Color,
 }
 
 impl TextAreaColors {
     /// Creates background and border colors for one interaction state.
-    pub const fn new(background: xilem::Color, border: xilem::Color) -> Self {
+    pub const fn new(background: masonry::peniko::Color, border: masonry::peniko::Color) -> Self {
         Self { background, border }
     }
 }
@@ -77,14 +77,14 @@ impl TextAreaStateColors {
 
 /// A multiline text area with themed colors and a focus ring.
 ///
-/// This widget wraps Masonry's [`TextInput`](xilem::masonry::widgets::TextInput)
+/// This widget wraps Masonry's [`TextInput`](masonry::widgets::TextInput)
 /// in editable mode (which in turn wraps a multiline
-/// [`TextArea`](xilem::masonry::widgets::TextArea)) and
+/// [`TextArea`](masonry::widgets::TextArea)) and
 /// [`ReadOnlyText`] in read-only mode. The child handles editing, caret
 /// movement, selection, word wrapping and accessibility, while this widget
 /// paints the themed background, border, optional helper child and focus ring.
 ///
-/// The higher-level [`TextAreaView`](crate::view::TextAreaView) creates this
+/// The higher-level `eloui::view::TextAreaView` creates this
 /// widget and supplies its initial text, typography and callbacks.
 pub struct TextArea {
     input: WidgetPod<dyn Widget>,
@@ -190,7 +190,8 @@ impl TextArea {
     }
 
     /// Sets the initial typography used for the placeholder label.
-    pub(crate) fn placeholder_style(mut self, style: TextStyle) -> Self {
+    #[doc(hidden)]
+    pub fn placeholder_style(mut self, style: TextStyle) -> Self {
         self.placeholder_style = Some(style);
         self
     }
@@ -364,7 +365,7 @@ impl TextArea {
     /// Read-only text areas do not draw a placeholder.
     pub fn set_placeholder(
         this: &mut WidgetMut<'_, Self>,
-        placeholder: impl Into<xilem::masonry::core::ArcStr>,
+        placeholder: impl Into<masonry::core::ArcStr>,
     ) {
         if this.widget.read_only {
             return;
@@ -389,7 +390,8 @@ impl TextArea {
     }
 
     /// Updates the typography of the placeholder label.
-    pub(crate) fn set_placeholder_style(this: &mut WidgetMut<'_, Self>, style: TextStyle) {
+    #[doc(hidden)]
+    pub fn set_placeholder_style(this: &mut WidgetMut<'_, Self>, style: TextStyle) {
         this.widget.placeholder_style = Some(style);
         if this.widget.read_only {
             return;
@@ -726,10 +728,13 @@ impl Widget for TextArea {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xilem::masonry::widgets::Label;
+    use masonry::widgets::Label;
 
     fn test_colors() -> TextAreaStateColors {
-        let state = TextAreaColors::new(xilem::Color::TRANSPARENT, xilem::Color::TRANSPARENT);
+        let state = TextAreaColors::new(
+            masonry::peniko::Color::TRANSPARENT,
+            masonry::peniko::Color::TRANSPARENT,
+        );
         TextAreaStateColors::new(state, state, state, state, state)
     }
 
@@ -811,7 +816,7 @@ mod tests {
     mod interaction {
         use super::*;
         use crate::widgets::test_support;
-        use xilem::masonry::{
+        use masonry::{
             core::{
                 KeyboardEvent, Modifiers, PointerButton, TextEvent,
                 keyboard::{Key, NamedKey},
@@ -820,7 +825,7 @@ mod tests {
         };
 
         fn focus_and_key(
-            harness: &mut xilem::masonry::testing::TestHarness<TextArea>,
+            harness: &mut masonry::testing::TestHarness<TextArea>,
             key: Key,
             modifiers: Modifiers,
         ) {

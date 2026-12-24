@@ -3,14 +3,12 @@
 //! These tests drive widgets through [`TestHarness`], simulating pointer and
 //! keyboard events the same way Masonry's own widget tests do.
 
-use xilem::{
-    Color,
-    masonry::{
-        core::{NewWidget, Widget},
-        testing::TestHarness,
-        theme::default_property_set,
-        widgets::Label,
-    },
+use masonry::{
+    core::{NewWidget, Widget},
+    peniko::Color,
+    testing::TestHarness,
+    theme::default_property_set,
+    widgets::Label,
 };
 
 use crate::widgets::{

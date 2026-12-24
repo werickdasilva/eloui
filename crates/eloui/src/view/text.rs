@@ -1,4 +1,4 @@
-use crate::theme::{
+use eloui_theme::{
     Color, ColorRole, ColorScheme, TextStyle, TextTheme, TextVariant, ThemeData, current_theme,
 };
 
@@ -60,7 +60,7 @@ enum ColorOverride {
 /// [`View::rebuild`], so changing the theme in a [`ThemeStore`] updates the
 /// label even when the text, variant, and alignment did not change.
 ///
-/// [`ThemeStore`]: crate::theme::ThemeStore
+/// [`ThemeStore`]: eloui_theme::ThemeStore
 #[must_use = "View values do nothing unless provided to Xilem."]
 pub struct TextView {
     text: ArcStr,
@@ -231,7 +231,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for TextView 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::FontWeight;
+    use eloui_theme::FontWeight;
 
     fn custom_style() -> TextStyle {
         TextStyle {

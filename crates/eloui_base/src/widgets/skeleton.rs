@@ -13,7 +13,7 @@
 
 use std::time::Duration;
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NoAction, PaintCtx, PropertiesMut,
@@ -24,7 +24,7 @@ use xilem::masonry::{
     layout::{LenReq, Length},
 };
 
-use crate::theme::Color;
+use eloui_theme::Color;
 
 /// Widget-local key for the shimmer animation timer.
 const SHIMMER_TIMER_KEY: TimerKey = TimerKey::new(0xE5);
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn explicit_size_is_used_for_measure() {
-        use xilem::masonry::widgets::Flex;
+        use masonry::widgets::Flex;
         let skeleton = Skeleton::new(style(false))
             .width(Length::px(100.0))
             .height(Length::px(20.0));

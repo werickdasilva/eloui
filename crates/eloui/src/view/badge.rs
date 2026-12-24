@@ -2,13 +2,11 @@
 
 use std::{any::Any, marker::PhantomData, sync::Arc};
 
-pub use crate::widgets::BadgeColors;
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
-        ThemeData, resolve_component,
-    },
-    widgets::Badge as LowLevelBadge,
+use eloui_base::widgets::Badge as LowLevelBadge;
+pub use eloui_base::widgets::BadgeColors;
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
+    ThemeData, resolve_component,
 };
 use xilem::{
     AnyWidgetView, Pod, ViewCtx, WidgetView,
@@ -586,7 +584,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for BadgeView
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
     use xilem::view::label;
 
     #[test]

@@ -24,8 +24,8 @@ use super::{
     Overlay, OverlayAlign, OverlayPlacement, OverlaySide, PopoverPanelStyle, ScrollArea,
     overlay::{HIDDEN_OVERLAY_POSITION, SharedOpenState},
 };
-use crate::theme::Color;
-use xilem::masonry::{
+use eloui_theme::Color;
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, EventCtx, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
@@ -108,7 +108,8 @@ impl Dialog {
 
     /// Clears a pending open-on-attach request, e.g. when the view's desired
     /// open state changes before the timer fires.
-    pub(crate) fn clear_open_on_attach(this: &mut WidgetMut<'_, Self>) {
+    #[doc(hidden)]
+    pub fn clear_open_on_attach(this: &mut WidgetMut<'_, Self>) {
         this.widget.open_on_attach = false;
     }
 
@@ -197,7 +198,8 @@ impl Dialog {
 
     /// Replaces the panel content, surface style, scrim color and width cap,
     /// rebuilding the overlay subwindow when the dialog is open.
-    pub(crate) fn sync_panel(
+    #[doc(hidden)]
+    pub fn sync_panel(
         this: &mut WidgetMut<'_, Self>,
         panel: NewWidget<dyn Widget>,
         panel_style: PopoverPanelStyle,
@@ -553,8 +555,9 @@ impl Widget for DialogSurface {
 mod tests {
     use super::*;
     use crate::widgets::test_support;
-    use xilem::masonry::{
+    use masonry::{
         core::WidgetTag,
+        properties::Padding,
         widgets::{Button, Label},
     };
 
@@ -572,7 +575,19 @@ mod tests {
     }
 
     fn style() -> PopoverPanelStyle {
-        PopoverPanelStyle::from(&crate::view::PopoverTheme::default())
+        let theme = eloui_theme::ThemeData::default();
+        PopoverPanelStyle {
+            background: Color::WHITE,
+            title_color: Color::BLACK,
+            body_color: Color::BLACK,
+            border_color: Color::BLACK,
+            border_width: Length::ZERO,
+            title_style: theme.text_style(eloui_theme::TextVariant::TitleMedium),
+            body_style: theme.text_style(eloui_theme::TextVariant::BodyMedium),
+            padding: Padding::ZERO,
+            corner_radius: Length::ZERO,
+            content_gap: Length::ZERO,
+        }
     }
 
     fn dialog() -> Dialog {

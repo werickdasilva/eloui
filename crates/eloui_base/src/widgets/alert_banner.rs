@@ -1,6 +1,6 @@
 //! Low-level themed alert banner widget.
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NewWidget, NoAction, PaintCtx,
@@ -12,7 +12,7 @@ use xilem::masonry::{
     properties::Padding,
 };
 
-use crate::theme::Color;
+use eloui_theme::Color;
 
 /// The colors of an [`AlertBanner`] in a single variant.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,7 +45,7 @@ fn content_width_limit(max_width: Option<Length>, padding: Padding) -> Option<Le
 
 /// A non-interactive rounded banner that hosts a single content child.
 ///
-/// The higher-level [`AlertBannerView`](crate::view::AlertBannerView) creates
+/// The higher-level `eloui::view::AlertBannerView` creates
 /// this widget and supplies its composed title, message and icon content,
 /// colors and metrics. The widget paints the banner background and border
 /// itself so the surface and its max-width constraint share one border box.

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use xilem::masonry::{
+use masonry::{
     accesskit::{Node, Role},
     core::{
         AccessCtx, ChildrenIds, LayoutCtx, MeasureCtx, NoAction, PaintCtx, PropertiesMut,
@@ -13,7 +13,7 @@ use xilem::masonry::{
     layout::{LenReq, Length},
 };
 
-use crate::theme::Color;
+use eloui_theme::Color;
 
 /// The colors of a [`Spinner`].
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,7 +33,7 @@ impl SpinnerColors {
 
 /// A non-interactive indeterminate spinner.
 ///
-/// The higher-level [`SpinnerView`](crate::view::SpinnerView) creates this
+/// The higher-level `eloui::view::SpinnerView` creates this
 /// widget and supplies its colors, diameter, stroke width and rotation
 /// duration. The widget animates a rotating arc over a full circular track.
 pub struct Spinner {

@@ -1,4 +1,4 @@
-use xilem::masonry::{
+use masonry::{
     accesskit::{Action, ActionData, Node, Orientation, Role, ScrollUnit},
     core::{
         AccessCtx, AccessEvent, ChildrenIds, ComposeCtx, EventCtx, LayoutCtx, MeasureCtx,
@@ -15,19 +15,20 @@ use xilem::masonry::{
     properties::types::AnimatedF32,
 };
 
-use crate::theme::Color;
+use eloui_theme::Color;
 
 /// Visual style and auto-hide configuration of a [`ScrollArea`] scrollbar.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ScrollAreaStyle {
-    pub(crate) thumb_color: Color,
-    pub(crate) track_color: Option<Color>,
-    pub(crate) width: f64,
-    pub(crate) corner_radius: f64,
-    pub(crate) min_thumb_size: f64,
-    pub(crate) edge_padding: f64,
-    pub(crate) auto_hide: bool,
-    pub(crate) auto_hide_delay_millis: u64,
+#[doc(hidden)]
+pub struct ScrollAreaStyle {
+    pub thumb_color: Color,
+    pub track_color: Option<Color>,
+    pub width: f64,
+    pub corner_radius: f64,
+    pub min_thumb_size: f64,
+    pub edge_padding: f64,
+    pub auto_hide: bool,
+    pub auto_hide_delay_millis: u64,
 }
 
 impl Default for ScrollAreaStyle {
@@ -159,7 +160,8 @@ impl ScrollArea {
     }
 
     /// Builder-style method to set the scrollbar style.
-    pub(crate) fn with_style(mut self, style: ScrollAreaStyle) -> Self {
+    #[doc(hidden)]
+    pub fn with_style(mut self, style: ScrollAreaStyle) -> Self {
         self.style = style;
         self
     }
@@ -436,7 +438,8 @@ impl ScrollArea {
     }
 
     /// Updates the scrollbar style and auto-hide behavior.
-    pub(crate) fn set_style(this: &mut WidgetMut<'_, Self>, style: ScrollAreaStyle) {
+    #[doc(hidden)]
+    pub fn set_style(this: &mut WidgetMut<'_, Self>, style: ScrollAreaStyle) {
         if this.widget.style != style {
             let auto_hide_changed = this.widget.style.auto_hide != style.auto_hide;
             this.widget.style = style;

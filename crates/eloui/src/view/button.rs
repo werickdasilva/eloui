@@ -3,13 +3,11 @@
 use std::{any::Any, marker::PhantomData, sync::Arc};
 
 use super::color::darken;
-pub use crate::widgets::ButtonIconPosition;
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, FocusRing, Spacing, TextTheme, TextVariant, ThemeData,
-        focus_ring, resolve_component,
-    },
-    widgets::{Button, ButtonStateColors, StatefulButtonColors},
+pub use eloui_base::widgets::ButtonIconPosition;
+use eloui_base::widgets::{Button, ButtonStateColors, StatefulButtonColors};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, FocusRing, Spacing, TextTheme, TextVariant, ThemeData,
+    focus_ring, resolve_component,
 };
 use xilem::{
     AnyWidgetView, Pod, ViewCtx, WidgetView,
@@ -120,7 +118,7 @@ pub struct ButtonTheme {
     /// Colors of [`ButtonVariant::Ghost`] buttons.
     pub ghost: StatefulButtonColors,
     /// Base label typography. Size and line height are selected per size.
-    pub label_style: crate::theme::TextStyle,
+    pub label_style: eloui_theme::TextStyle,
     /// Corner radius of the button background and border.
     pub corner_radius: Length,
     /// Border width.
@@ -808,7 +806,7 @@ impl<State: 'static, Action: 'static> View<State, Action, ViewCtx> for ButtonVie
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorRole;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_default_scheme_colors() {

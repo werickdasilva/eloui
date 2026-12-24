@@ -3,14 +3,12 @@
 use std::{marker::PhantomData, sync::Arc, time::Duration};
 
 use super::color::mix;
-pub use crate::widgets::{DEFAULT_TOAST_DURATION, ToastPosition};
-use crate::{
-    theme::{
-        Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
-        ThemeData, resolve_component,
-    },
-    view::{ButtonSize, ButtonVariant, PanelControls, PopoverPanelBuilder, PopoverTheme},
-    widgets::{Toast as LowLevelToast, ToastPanelStyle},
+use crate::view::{ButtonSize, ButtonVariant, PanelControls, PopoverPanelBuilder, PopoverTheme};
+pub use eloui_base::widgets::{DEFAULT_TOAST_DURATION, ToastPosition};
+use eloui_base::widgets::{Toast as LowLevelToast, ToastPanelStyle};
+use eloui_theme::{
+    Color, ColorScheme, ComponentTheme, Radius, Spacing, TextStyle, TextTheme, TextVariant,
+    ThemeData, resolve_component,
 };
 use xilem::{
     Pod, ViewCtx, WidgetView,
@@ -766,7 +764,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{theme::ColorRole, view::text};
+    use crate::view::text;
+    use eloui_theme::ColorRole;
 
     #[test]
     fn default_theme_uses_elevated_surface_colors_and_default_scale() {
