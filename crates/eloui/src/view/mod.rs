@@ -10,6 +10,7 @@ mod divider;
 mod empty_state;
 mod form_field;
 mod icon;
+mod link;
 mod list_view;
 mod menu;
 mod popover;
@@ -48,6 +49,7 @@ pub use divider::{DividerTheme, DividerView, divider, divider_vertical};
 pub use empty_state::{EmptyStateTheme, EmptyStateView, empty_state};
 pub use form_field::{FormFieldTheme, FormFieldView, form_field};
 pub use icon::{IconView, icon};
+pub use link::{LinkActivated, LinkColors, LinkTheme, LinkView, link, link_with};
 pub use list_view::{ListViewTheme, ListViewView, list_view};
 pub use menu::{MenuEntry, MenuTheme, MenuView, menu, menu_item, menu_separator};
 pub use popover::{
