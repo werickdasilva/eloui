@@ -71,13 +71,13 @@ every component (`cargo run -p eloui --example button`, and so on).
 
 | Category      | Views                                                                            |
 | ------------- | -------------------------------------------------------------------------------- |
-| Actions       | `button`, `icon_button`, `menu`, `tag`                                             |
-| Selection     | `checkbox`, `radio`, `radio_group`, `switch`, `selector`, `list_view`             |
-| Navigation    | `tabs`                                                                            |
-| Input         | `text_input` (single-line, read-only and password modes), `text_area` (multiline) |
+| Actions       | `button`, `icon_button`, `toggle_button`, `menu`, `tag`                            |
+| Selection     | `checkbox`, `radio`, `radio_group`, `switch`, `selector`, `list_view`, `button_group`, `toggle_button_group` |
+| Navigation    | `tabs`, `link` (text link, optional icon or custom child view), `link_with`, `pagination` |
+| Input         | `form_field` (label, helper and error composition), `text_input` (single-line, read-only and password modes), `text_area` (multiline) |
 | Feedback      | `progress`, `progress_circular`, `spinner`, `alert_banner`, `badge`, `toast`,     |
 |               | `empty_state`, `skeleton`                                                       |
-| Containers    | `card`                                                                            |
+| Containers    | `card`, `disclosure` (`accordion` alias)                                          |
 | Data display  | `avatar`, `avatar_group`, `divider`, `text`                                       |
 | Overlay       | `dialog`, `popover`, `tooltip`, `scroll_area`, `icon`                             |
 

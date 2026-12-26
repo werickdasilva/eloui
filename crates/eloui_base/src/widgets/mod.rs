@@ -5,8 +5,10 @@ mod badge;
 mod button;
 mod checkbox;
 mod dialog;
+mod disclosure;
 mod empty_state;
 mod focus_ring;
+mod link;
 mod list_view;
 mod menu;
 mod overlay;
@@ -28,6 +30,7 @@ mod test_support;
 mod text_area;
 mod text_input;
 mod toast;
+mod toggle_button;
 mod tooltip;
 
 pub use alert_banner::{AlertBanner, AlertBannerColors};
@@ -37,8 +40,10 @@ pub use badge::{Badge, BadgeColors};
 pub use button::{Button, ButtonIconPosition, ButtonStateColors, StatefulButtonColors};
 pub use checkbox::{Checkbox, CheckboxToggled};
 pub use dialog::Dialog;
+pub use disclosure::{Disclosure, DisclosureChanged, DisclosureColors, DisclosureStyle};
 pub use empty_state::EmptyState;
 pub(crate) use focus_ring::{paint_focus_ring, paint_focus_ring_when};
+pub use link::{Link, LinkActivated, LinkColors};
 pub use list_view::{ListItemColors, ListSelectionChanged, ListView, ListViewStyle};
 pub use menu::{Menu, MenuAction, MenuEntry, MenuItemColors, MenuStyle, MenuTriggerColors};
 pub use overlay::{Overlay, OverlayAlign, OverlayPlacement, OverlaySide};
@@ -66,4 +71,5 @@ pub use text_input::{
     ReadOnlyText, TextInput, TextInputAction, TextInputColors, TextInputStateColors,
 };
 pub use toast::{DEFAULT_TOAST_DURATION, Toast, ToastPanelStyle, ToastPosition};
+pub use toggle_button::{ToggleButton, ToggleButtonToggled};
 pub use tooltip::{DEFAULT_TOOLTIP_DELAY, Tooltip, TooltipBubbleStyle};
