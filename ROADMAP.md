@@ -8,12 +8,12 @@ refactors to composite components.
 **Published on crates.io**: `eloui`, `eloui_theme`, `eloui_icon`, `eloui_icons`.
 `eloui_base` is in the workspace but its crates.io publication is pending.
 
-- ~37 public views: button, icon_button, toggle_button, menu, tag, checkbox, radio(+group),
+- ~38 public views: button, icon_button, toggle_button, menu, tag, checkbox, radio(+group),
   switch, selector, list_view, tabs, link(+with), form_field, text_input(+password),
   text_area, slider, progress(+circular), spinner, alert_banner, badge, toast,
   card, disclosure(+accordion), empty_state, skeleton, avatar(+group), divider, text, icon, dialog,
-  popover, tooltip, scroll_area, button_group, toggle_button_group
-- Reactive theme (`eloui_theme`), AccessKit-audited accessibility, 443 tests,
+  popover, tooltip, scroll_area, button_group, toggle_button_group, pagination
+- Reactive theme (`eloui_theme`), AccessKit-audited accessibility, 450 tests,
   CI running fmt/clippy/test/doc, branch protection on `main`
 
 ---
@@ -62,7 +62,7 @@ Prioritized by impact on real apps (CRUD, forms, navigation).
 - [x] `Link` — text navigation primitive for standalone links and rich content
 - [x] `Accordion` / `Disclosure` — collapsible sections for settings and FAQs
 - [x] `ToggleButton` / `ButtonGroup` — single/multi selection styled as buttons
-- [ ] `Pagination` — button and text page navigation as a pure view
+- [x] `Pagination` — button and text page navigation as a pure view
 - [ ] `Breadcrumbs` — flex-based link and separator navigation
 - [ ] Multi-select / `Combobox` — `Selector` extension with multiple choice and search
 - [ ] `OTPInput` / `PinInput` — segmented one-time-code input
