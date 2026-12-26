@@ -7,6 +7,7 @@ mod button_group;
 mod card;
 mod checkbox;
 mod color;
+mod combobox;
 mod dialog;
 mod disclosure;
 mod divider;
@@ -56,6 +57,9 @@ pub use button_group::{
 };
 pub use card::{CardTheme, CardVariant, CardView, SurfaceStyle, card};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
+pub use combobox::{
+    ComboboxTheme, ComboboxView, ComboboxViewState, MultiSelectView, combobox, multi_select,
+};
 pub use dialog::{DialogPanelBuilder, DialogTheme, DialogView, dialog, dialog_with};
 pub use disclosure::{DisclosureTheme, DisclosureView, accordion, disclosure, disclosure_with};
 pub use divider::{DividerTheme, DividerView, divider, divider_vertical};

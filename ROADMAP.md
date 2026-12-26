@@ -64,7 +64,7 @@ Prioritized by impact on real apps (CRUD, forms, navigation).
 - [x] `ToggleButton` / `ButtonGroup` — single/multi selection styled as buttons
 - [x] `Pagination` — button and text page navigation as a pure view
 - [x] `Breadcrumbs` — flex-based link and separator navigation
-- [ ] Multi-select / `Combobox` — `Selector` extension with multiple choice and search
+- [x] Multi-select / `Combobox` — `Selector` extension with multiple choice and search
 - [ ] `OTPInput` / `PinInput` — segmented one-time-code input
 - [ ] Keep widget logic in `eloui_base`, views in `eloui`, and theme integration in `eloui_theme`
 - [ ] Add accessibility coverage, interaction tests, examples, README entries and docs
