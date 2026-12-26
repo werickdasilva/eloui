@@ -30,6 +30,7 @@ mod test_support;
 mod text_area;
 mod text_input;
 mod toast;
+mod toggle_button;
 mod tooltip;
 
 pub use alert_banner::{AlertBanner, AlertBannerColors};
@@ -70,4 +71,5 @@ pub use text_input::{
     ReadOnlyText, TextInput, TextInputAction, TextInputColors, TextInputStateColors,
 };
 pub use toast::{DEFAULT_TOAST_DURATION, Toast, ToastPanelStyle, ToastPosition};
+pub use toggle_button::{ToggleButton, ToggleButtonToggled};
 pub use tooltip::{DEFAULT_TOOLTIP_DELAY, Tooltip, TooltipBubbleStyle};

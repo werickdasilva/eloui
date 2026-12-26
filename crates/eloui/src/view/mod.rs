@@ -2,6 +2,7 @@ mod alert_banner;
 mod avatar;
 mod badge;
 mod button;
+mod button_group;
 mod card;
 mod checkbox;
 mod color;
@@ -29,6 +30,7 @@ mod text;
 mod text_area;
 mod text_input;
 mod toast;
+mod toggle_button;
 mod tooltip;
 
 pub use alert_banner::{
@@ -42,6 +44,10 @@ pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge, badge_d
 pub use button::{
     ButtonIconPosition, ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView,
     button, icon_button,
+};
+pub use button_group::{
+    ButtonGroupOrientation, ButtonGroupView, ButtonGroupViewState, ToggleButtonGroupView,
+    ToggleButtonGroupViewState, button_group, toggle_button_group,
 };
 pub use card::{CardTheme, CardVariant, CardView, SurfaceStyle, card};
 pub use checkbox::{CheckboxTheme, CheckboxView, checkbox};
@@ -75,6 +81,7 @@ pub use text_input::{TextInputTheme, TextInputView, text_input};
 pub use toast::{
     DEFAULT_TOAST_DURATION, ToastColors, ToastPosition, ToastTheme, ToastVariant, ToastView, toast,
 };
+pub use toggle_button::{ToggleButtonTheme, ToggleButtonView, toggle_button};
 pub use tooltip::{
     OverlayAlign, OverlayPlacement, OverlaySide, TooltipTheme, TooltipView, tooltip,
 };
