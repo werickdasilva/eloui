@@ -1,6 +1,7 @@
 mod alert_banner;
 mod avatar;
 mod badge;
+mod breadcrumbs;
 mod button;
 mod button_group;
 mod card;
@@ -42,6 +43,9 @@ pub use avatar::{
     AvatarTheme, AvatarView, avatar, avatar_group,
 };
 pub use badge::{BadgeColors, BadgeTheme, BadgeVariant, BadgeView, badge, badge_dot};
+pub use breadcrumbs::{
+    Breadcrumb, BreadcrumbsTheme, BreadcrumbsView, BreadcrumbsViewState, breadcrumb, breadcrumbs,
+};
 pub use button::{
     ButtonIconPosition, ButtonSize, ButtonSizeStyle, ButtonTheme, ButtonVariant, ButtonView,
     button, icon_button,
