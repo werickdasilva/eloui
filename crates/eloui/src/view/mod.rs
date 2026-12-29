@@ -18,6 +18,7 @@ mod link;
 mod list_view;
 mod menu;
 mod pagination;
+mod pin_input;
 mod popover;
 mod progress;
 mod radio;
@@ -70,6 +71,7 @@ pub use link::{LinkActivated, LinkColors, LinkTheme, LinkView, link, link_with};
 pub use list_view::{ListViewTheme, ListViewView, list_view};
 pub use menu::{MenuEntry, MenuTheme, MenuView, menu, menu_item, menu_separator};
 pub use pagination::{PaginationTheme, PaginationView, pagination};
+pub use pin_input::{PinInputTheme, PinInputView, PinInputViewState, otp_input, pin_input};
 pub use popover::{
     PanelControls, PopoverPanelBuilder, PopoverTheme, PopoverView, popover, popover_with,
 };

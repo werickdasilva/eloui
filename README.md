@@ -74,7 +74,7 @@ every component (`cargo run -p eloui --example button`, and so on).
 | Actions       | `button`, `icon_button`, `toggle_button`, `menu`, `tag`                            |
 | Selection     | `checkbox`, `radio`, `radio_group`, `switch`, `selector`, `combobox`, `multi_select`, `list_view`, `button_group`, `toggle_button_group` |
 | Navigation    | `tabs`, `link` (text link, optional icon or custom child view), `link_with`, `pagination`, `breadcrumbs` (link and separator trail) |
-| Input         | `form_field` (label, helper and error composition), `text_input` (single-line, read-only and password modes), `text_area` (multiline) |
+| Input         | `form_field` (label, helper and error composition), `text_input` (single-line, read-only and password modes), `text_area` (multiline), `pin_input` (`otp_input` alias; segmented OTP / PIN) |
 | Feedback      | `progress`, `progress_circular`, `spinner`, `alert_banner`, `badge`, `toast`,     |
 |               | `empty_state`, `skeleton`                                                       |
 | Containers    | `card`, `disclosure` (`accordion` alias)                                          |

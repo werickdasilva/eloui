@@ -14,6 +14,7 @@ mod list_view;
 mod menu;
 mod overlay;
 mod password_text;
+mod pin_input;
 mod popover;
 mod progress;
 mod radio;
@@ -50,6 +51,7 @@ pub use list_view::{ListItemColors, ListSelectionChanged, ListView, ListViewStyl
 pub use menu::{Menu, MenuAction, MenuEntry, MenuItemColors, MenuStyle, MenuTriggerColors};
 pub use overlay::{Overlay, OverlayAlign, OverlayPlacement, OverlaySide};
 pub use password_text::PasswordText;
+pub use pin_input::{PinInput, PinInputChanged};
 pub use popover::{Popover, PopoverOptions, PopoverPanelStyle};
 pub use progress::{Progress, ProgressColors, ProgressShape};
 pub use radio::{Radio, RadioToggled};
