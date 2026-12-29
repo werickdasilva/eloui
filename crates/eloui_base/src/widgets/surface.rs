@@ -230,6 +230,19 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_group_role() {
+        let mut harness = test_support::harness(Surface::new(
+            Label::new("content").prepare().erased(),
+            style(),
+        ));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("surface should have an access node");
+        assert_eq!(node.role(), Role::Group);
+    }
+
+    #[test]
     fn style_builders_preserve_values() {
         let shadow = BoxShadow::new(Color::BLACK.with_alpha(0.2), (0.0, 2.0)).blur(Length::px(6.0));
         let style = style().shadow(shadow);

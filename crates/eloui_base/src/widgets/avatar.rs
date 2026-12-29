@@ -369,7 +369,7 @@ impl Widget for Avatar {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::widgets::test_support::{harness, label};
+    use crate::widgets::test_support::{self, harness, label};
 
     fn avatar() -> Avatar {
         Avatar::new(
@@ -379,6 +379,36 @@ mod tests {
             Length::px(20.0),
             Length::px(1.0),
         )
+    }
+
+    #[test]
+    fn accessibility_exposes_image_role_and_description() {
+        let mut harness = harness(avatar());
+        harness.redraw();
+        assert_eq!(
+            harness
+                .access_node(harness.root_tag())
+                .expect("avatar should have an access node")
+                .role(),
+            Role::GenericContainer
+        );
+
+        let image = ImageBrush::new(masonry::peniko::ImageData {
+            data: masonry::peniko::Blob::from(vec![0; 4]),
+            format: masonry::peniko::ImageFormat::Rgba8,
+            alpha_type: masonry::peniko::ImageAlphaType::Alpha,
+            width: 1,
+            height: 1,
+        });
+        let mut harness =
+            test_support::harness(avatar().alt_text(Some("Profile picture of AB".into())));
+        harness.edit_root_widget(|mut widget| Avatar::set_image(&mut widget, Some(image)));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("avatar should have an access node");
+        assert_eq!(node.role(), Role::Image);
+        assert_eq!(node.description().as_deref(), Some("Profile picture of AB"));
     }
 
     #[test]

@@ -264,6 +264,19 @@ mod tests {
     use masonry::{testing::TestHarness, theme::default_property_set, widgets::Label};
 
     #[test]
+    fn accessibility_exposes_generic_container_role() {
+        let widget = AvatarGroup::new()
+            .with(Label::new("one").prepare())
+            .prepare();
+        let mut harness = TestHarness::create(default_property_set(), widget);
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("avatar group should have an access node");
+        assert_eq!(node.role(), Role::GenericContainer);
+    }
+
+    #[test]
     fn group_lays_out_children_without_panicking() {
         let widget = AvatarGroup::new()
             .overlap(Length::px(10.0))

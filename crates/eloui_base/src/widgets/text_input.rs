@@ -1294,6 +1294,34 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_inner_text_input_and_disabled_state() {
+        let mut harness = crate::widgets::test_support::harness(test_input());
+        harness.redraw();
+        let root = harness
+            .access_node(harness.root_tag())
+            .expect("text input should have an access node");
+        assert_eq!(root.role(), masonry::accesskit::Role::GenericContainer);
+        let descendants = || {
+            root.children()
+                .flat_map(|child| std::iter::once(child).chain(child.children()))
+        };
+        assert!(descendants().any(|node| node.role() == masonry::accesskit::Role::TextInput));
+
+        harness.edit_root_widget(|mut input| TextInput::set_disabled(&mut input, true));
+        harness.redraw();
+        let root = harness
+            .access_node(harness.root_tag())
+            .expect("text input should have an access node");
+        assert!(root.is_disabled());
+        assert!(
+            root.children()
+                .flat_map(|child| std::iter::once(child).chain(child.children()))
+                .filter(|node| node.role() == masonry::accesskit::Role::TextInput)
+                .all(|node| node.is_disabled())
+        );
+    }
+
+    #[test]
     fn defaults_to_no_icons_and_no_clear_affordance() {
         let input = test_input();
         assert!(input.prefix_icon.is_none());

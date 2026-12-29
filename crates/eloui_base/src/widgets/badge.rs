@@ -431,6 +431,26 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_generic_container_and_label() {
+        let mut harness = crate::widgets::test_support::harness(Badge::new(
+            crate::widgets::test_support::label("New"),
+            test_colors(),
+            Length::ZERO,
+            Length::ZERO,
+        ));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("badge should have an access node");
+        assert_eq!(node.role(), Role::GenericContainer);
+        assert!(
+            node.children()
+                .flat_map(|child| std::iter::once(child).chain(child.children()))
+                .any(|child| child.value().as_deref() == Some("New"))
+        );
+    }
+
+    #[test]
     fn defaults_to_labeled_mode_without_icon() {
         let badge = Badge::new(
             Label::new("Badge").prepare().erased(),

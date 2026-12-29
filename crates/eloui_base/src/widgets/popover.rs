@@ -1119,6 +1119,32 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_expanded_state() {
+        let mut harness = crate::widgets::test_support::harness(Popover::new(
+            label("anchor"),
+            "panel body",
+            style(),
+        ));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("popover should have an access node");
+        assert_eq!(node.role(), Role::GenericContainer);
+        assert_eq!(node.data().is_expanded(), Some(false));
+
+        harness.edit_root_widget(|mut widget| Popover::open(&mut widget));
+        harness.redraw();
+        assert_eq!(
+            harness
+                .access_node(harness.root_tag())
+                .expect("popover should have an access node")
+                .data()
+                .is_expanded(),
+            Some(true)
+        );
+    }
+
+    #[test]
     fn popover_starts_closed_with_defaults() {
         let popover = Popover::new(label("anchor"), "panel body", style());
         assert_eq!(&*popover.text, "panel body");

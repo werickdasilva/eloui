@@ -1048,6 +1048,17 @@ mod tests {
     use masonry::widgets::TextAction;
 
     #[test]
+    fn accessibility_masks_password_value() {
+        let mut harness = test_support::harness(PasswordText::new("s3cret"));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("password text should have an access node");
+        assert_eq!(node.role(), Role::TextInput);
+        assert_eq!(node.value().as_deref(), Some("••••••"));
+    }
+
+    #[test]
     fn display_editor_masks_real_text() {
         let input = PasswordText::new("s3cret");
         assert_eq!(input.editor.raw_text(), "s3cret");

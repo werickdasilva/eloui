@@ -262,6 +262,17 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_disabled_state() {
+        let mut harness = test_support::harness(Skeleton::new(style(false)));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("skeleton should have an access node");
+        assert_eq!(node.role(), Role::GenericContainer);
+        assert!(!node.is_disabled());
+    }
+
+    #[test]
     fn style_builders_preserve_values() {
         let skeleton = Skeleton::new(style(true))
             .width(Length::px(120.0))

@@ -736,6 +736,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn accessibility_exposes_configured_role_and_hidden_state() {
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
+        let overlay = Overlay::new(child, Size::new(100.0, 40.0)).role(Role::Dialog);
+        let mut harness = crate::widgets::test_support::harness(overlay);
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("overlay should have an access node");
+        assert_eq!(node.role(), Role::Dialog);
+        assert!(!node.is_hidden());
+
+        let child = masonry::widgets::Label::new("overlay").prepare().erased();
+        let open = SharedOpenState::new();
+        let overlay = Overlay::new(child, Size::new(100.0, 40.0))
+            .role(Role::Dialog)
+            .persistent_open(open.clone());
+        let mut harness = crate::widgets::test_support::harness(overlay);
+        harness.redraw();
+        assert!(
+            harness
+                .access_node(harness.root_tag())
+                .expect("overlay should have an access node")
+                .is_hidden()
+        );
+    }
+
+    #[test]
     fn placement_constructors_center_on_their_side() {
         assert_eq!(
             OverlayPlacement::top(),

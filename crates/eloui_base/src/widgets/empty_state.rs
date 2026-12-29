@@ -145,6 +145,18 @@ mod tests {
     use masonry::widgets::Label;
 
     #[test]
+    fn accessibility_exposes_generic_container_role() {
+        let mut harness = test_support::harness(EmptyState::new(
+            Label::new("Nothing here").prepare().erased(),
+        ));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("empty state should have an access node");
+        assert_eq!(node.role(), Role::GenericContainer);
+    }
+
+    #[test]
     fn max_width_builder_and_setter_update_value() {
         let widget =
             EmptyState::new(Label::new("empty").prepare().erased()).max_width(Length::px(320.0));

@@ -275,6 +275,23 @@ impl Widget for AlertBanner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::widgets::test_support::{harness, label};
+
+    #[test]
+    fn accessibility_exposes_status_role() {
+        let colors = AlertBannerColors::new(Color::WHITE, Color::BLACK, Color::BLACK, Color::BLACK);
+        let mut harness = harness(AlertBanner::new(
+            label("Notice"),
+            colors,
+            Length::ZERO,
+            Length::ZERO,
+        ));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("alert banner should have an access node");
+        assert_eq!(node.role(), Role::Status);
+    }
 
     #[test]
     fn content_width_limit_subtracts_horizontal_padding() {
