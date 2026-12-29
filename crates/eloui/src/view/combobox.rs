@@ -176,23 +176,24 @@ fn effective_search_style(
     style
 }
 
+/// The common builder options of [`ComboboxView`] and [`MultiSelectView`],
+/// grouped so theme and option rebuilds can share one helper.
+struct ComboboxCommon<'a> {
+    search_placeholder: &'a Option<ArcStr>,
+    empty_text: &'a Option<ArcStr>,
+    placeholder: &'a ArcStr,
+    searchable: bool,
+    clearable: bool,
+    disabled: bool,
+}
+
 fn rebuild_theme_and_common(
     element: &mut Mut<'_, Pod<Combobox>>,
     view_state: &mut ComboboxViewState,
     theme: &ComboboxTheme,
     focus_ring: FocusRing,
-    search_placeholder: &Option<ArcStr>,
-    empty_text: &Option<ArcStr>,
-    prev_search_placeholder: &Option<ArcStr>,
-    prev_empty_text: &Option<ArcStr>,
-    placeholder: &ArcStr,
-    prev_placeholder: &ArcStr,
-    searchable: bool,
-    prev_searchable: bool,
-    clearable: bool,
-    prev_clearable: bool,
-    disabled: bool,
-    prev_disabled: bool,
+    common: ComboboxCommon<'_>,
+    prev: ComboboxCommon<'_>,
 ) {
     let previous_theme = &view_state.theme;
     if theme != previous_theme {
@@ -272,28 +273,28 @@ fn rebuild_theme_and_common(
     }
 
     if theme.search != previous_theme.search
-        || search_placeholder != prev_search_placeholder
-        || empty_text != prev_empty_text
+        || common.search_placeholder != prev.search_placeholder
+        || common.empty_text != prev.empty_text
     {
         Combobox::set_search_style(
             element,
-            effective_search_style(theme, search_placeholder, empty_text),
+            effective_search_style(theme, common.search_placeholder, common.empty_text),
         );
     }
-    if placeholder != prev_placeholder {
-        Combobox::set_placeholder(element, Some(placeholder.clone()));
+    if common.placeholder != prev.placeholder {
+        Combobox::set_placeholder(element, Some(common.placeholder.clone()));
     }
     if focus_ring != view_state.focus_ring {
         Combobox::set_focus_ring(element, focus_ring);
     }
-    if searchable != prev_searchable {
-        Combobox::set_searchable(element, searchable);
+    if common.searchable != prev.searchable {
+        Combobox::set_searchable(element, common.searchable);
     }
-    if clearable != prev_clearable {
-        Combobox::set_clearable(element, clearable);
+    if common.clearable != prev.clearable {
+        Combobox::set_clearable(element, common.clearable);
     }
-    if disabled != prev_disabled {
-        Combobox::set_disabled(element, disabled);
+    if common.disabled != prev.disabled {
+        Combobox::set_disabled(element, common.disabled);
     }
 }
 
@@ -493,18 +494,22 @@ impl<State: 'static, Action: 'static, V: Clone + PartialEq + 'static> View<State
             view_state,
             &theme,
             focus_ring,
-            &self.search_placeholder,
-            &self.empty_text,
-            &prev.search_placeholder,
-            &prev.empty_text,
-            &self.placeholder,
-            &prev.placeholder,
-            self.searchable,
-            prev.searchable,
-            false,
-            false,
-            self.disabled,
-            prev.disabled,
+            ComboboxCommon {
+                search_placeholder: &self.search_placeholder,
+                empty_text: &self.empty_text,
+                placeholder: &self.placeholder,
+                searchable: self.searchable,
+                clearable: false,
+                disabled: self.disabled,
+            },
+            ComboboxCommon {
+                search_placeholder: &prev.search_placeholder,
+                empty_text: &prev.empty_text,
+                placeholder: &prev.placeholder,
+                searchable: prev.searchable,
+                clearable: false,
+                disabled: prev.disabled,
+            },
         );
 
         let new_selected = self.selected_indices();
@@ -762,18 +767,22 @@ impl<State: 'static, Action: 'static, V: Clone + PartialEq + 'static> View<State
             view_state,
             &theme,
             focus_ring,
-            &self.search_placeholder,
-            &self.empty_text,
-            &prev.search_placeholder,
-            &prev.empty_text,
-            &self.placeholder,
-            &prev.placeholder,
-            self.searchable,
-            prev.searchable,
-            self.clearable,
-            prev.clearable,
-            self.disabled,
-            prev.disabled,
+            ComboboxCommon {
+                search_placeholder: &self.search_placeholder,
+                empty_text: &self.empty_text,
+                placeholder: &self.placeholder,
+                searchable: self.searchable,
+                clearable: self.clearable,
+                disabled: self.disabled,
+            },
+            ComboboxCommon {
+                search_placeholder: &prev.search_placeholder,
+                empty_text: &prev.empty_text,
+                placeholder: &prev.placeholder,
+                searchable: prev.searchable,
+                clearable: prev.clearable,
+                disabled: prev.disabled,
+            },
         );
 
         let new_selected = self.selected_indices();

@@ -67,7 +67,7 @@ Prioritized by impact on real apps (CRUD, forms, navigation).
 - [x] Multi-select / `Combobox` — `Selector` extension with multiple choice and search
 - [x] `OTPInput` / `PinInput` — segmented one-time-code input
 - [x] Keep widget logic in `eloui_base`, views in `eloui`, and theme integration in `eloui_theme`
-- [ ] Add accessibility coverage, interaction tests, examples, README entries and docs
+- [x] Add accessibility coverage, interaction tests, examples, README entries and docs
 
 ---
 

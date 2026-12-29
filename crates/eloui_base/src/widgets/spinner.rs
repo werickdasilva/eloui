@@ -236,6 +236,17 @@ pub(crate) fn advance_phase(progress: f64, interval_ns: u64, duration: Duration)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::widgets::test_support::harness;
+
+    #[test]
+    fn accessibility_exposes_progress_indicator_role() {
+        let mut harness = harness(Spinner::new(colors()));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("spinner should have an access node");
+        assert_eq!(node.role(), Role::ProgressIndicator);
+    }
 
     fn colors() -> SpinnerColors {
         SpinnerColors::new(Color::BLACK, Color::WHITE)

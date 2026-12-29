@@ -562,6 +562,20 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_generic_container_role() {
+        let mut harness = crate::widgets::test_support::harness(Tooltip::new(
+            label("anchor"),
+            "tooltip",
+            style(),
+        ));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("tooltip should have an access node");
+        assert_eq!(node.role(), Role::GenericContainer);
+    }
+
+    #[test]
     fn tooltip_starts_with_delayed_defaults() {
         let tooltip = Tooltip::new(label("anchor"), "tooltip", style());
         assert_eq!(&*tooltip.text, "tooltip");

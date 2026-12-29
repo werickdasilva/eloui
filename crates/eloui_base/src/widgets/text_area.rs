@@ -763,6 +763,28 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_multiline_text_input_and_read_only_state() {
+        let mut harness = crate::widgets::test_support::harness(editable_area("hello"));
+        harness.redraw();
+        let root = harness
+            .access_node(harness.root_tag())
+            .expect("text area should have an access node");
+        assert!(
+            root.children()
+                .flat_map(|child| std::iter::once(child).chain(child.children()))
+                .any(|node| node.role() == masonry::accesskit::Role::MultilineTextInput)
+        );
+
+        let mut harness = crate::widgets::test_support::harness(read_only_area("hello"));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("read-only text area should have an access node");
+        assert_eq!(node.role(), masonry::accesskit::Role::MultilineTextInput);
+        assert!(node.is_read_only());
+    }
+
+    #[test]
     fn defaults_to_no_helper() {
         let area = editable_area("");
         assert!(area.helper.is_none());

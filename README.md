@@ -74,12 +74,19 @@ every component (`cargo run -p eloui --example button`, and so on).
 | Actions       | `button`, `icon_button`, `toggle_button`, `menu`, `tag`                            |
 | Selection     | `checkbox`, `radio`, `radio_group`, `switch`, `selector`, `combobox`, `multi_select`, `list_view`, `button_group`, `toggle_button_group` |
 | Navigation    | `tabs`, `link` (text link, optional icon or custom child view), `link_with`, `pagination`, `breadcrumbs` (link and separator trail) |
-| Input         | `form_field` (label, helper and error composition), `text_input` (single-line, read-only and password modes), `text_area` (multiline), `pin_input` (`otp_input` alias; segmented OTP / PIN) |
+| Input         | `form_field` (label, helper and error composition), `text_input` (single-line, read-only and password modes), `text_area` (multiline), `slider`, `pin_input` (`otp_input` alias; segmented OTP / PIN) |
 | Feedback      | `progress`, `progress_circular`, `spinner`, `alert_banner`, `badge`, `toast`,     |
 |               | `empty_state`, `skeleton`                                                       |
 | Containers    | `card`, `disclosure` (`accordion` alias)                                          |
 | Data display  | `avatar`, `avatar_group`, `divider`, `text`                                       |
 | Overlay       | `dialog`, `popover`, `tooltip`, `scroll_area`, `icon`                             |
+
+Specialized builders complement the views above: `badge_dot`, `breadcrumb`,
+`dialog_with`, `disclosure_with`, `divider_vertical`, `menu_item`,
+`menu_separator`, `popover_with` and `tab`. Aliases (`icon_button`, `link_with`,
+`multi_select`, `otp_input`, `progress_circular`, `radio_group`,
+`toggle_button_group`, `accordion`) and the `avatar_group`, `button_group`,
+`text` builders are listed in the table or demonstrated in the examples.
 
 ## Workspace crates
 

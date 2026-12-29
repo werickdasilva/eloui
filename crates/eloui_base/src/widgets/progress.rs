@@ -648,6 +648,30 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_determinate_value_and_range() {
+        let mut harness = harness(Progress::linear(0.4, colors()));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("progress should have an access node");
+        assert_eq!(node.role(), Role::ProgressIndicator);
+        assert_eq!(node.min_numeric_value(), Some(0.0));
+        assert_eq!(node.max_numeric_value(), Some(1.0));
+        assert_eq!(node.numeric_value(), Some(0.4));
+    }
+
+    #[test]
+    fn accessibility_omits_value_when_indeterminate() {
+        let mut harness = harness(Progress::linear(0.4, colors()).indeterminate(true));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("progress should have an access node");
+        assert_eq!(node.role(), Role::ProgressIndicator);
+        assert_eq!(node.numeric_value(), None);
+    }
+
+    #[test]
     fn constructors_select_the_requested_shape() {
         assert_eq!(Progress::linear(0.0, colors()).shape, ProgressShape::Linear);
         assert_eq!(

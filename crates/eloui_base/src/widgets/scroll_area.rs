@@ -953,6 +953,47 @@ fn clamp_scroll_position(viewport: Size, content_size: Size, pos: Point) -> Poin
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::widgets::test_support::{harness, label};
+
+    #[test]
+    fn accessibility_exposes_scroll_view_role() {
+        let mut harness = harness(ScrollArea::new(label("content")));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("scroll area should have an access node");
+        assert_eq!(node.role(), Role::ScrollView);
+    }
+
+    #[test]
+    fn mouse_wheel_and_keyboard_scroll_update_accessibility() {
+        let large_child = masonry::widgets::SizedBox::new(label("content"))
+            .width(Length::px(5000.0))
+            .height(Length::px(5000.0))
+            .prepare()
+            .erased();
+        let area = ScrollArea::new(large_child)
+            .max_width(Length::px(200.0))
+            .max_height(Length::px(100.0));
+        let mut harness = harness(area);
+        harness.redraw();
+
+        harness.mouse_move((200.0, 200.0));
+        harness.mouse_wheel(Vec2::new(0.0, -40.0));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("scroll area should have an access node");
+        assert_eq!(node.scroll_y(), Some(40.0));
+
+        harness.focus_on(harness.root_tag());
+        harness.process_text_event(TextEvent::key_down(Key::Named(NamedKey::ArrowDown)));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("scroll area should have an access node");
+        assert_eq!(node.scroll_y(), Some(160.0));
+    }
 
     #[test]
     fn scroll_position_is_clamped_to_scroll_range() {

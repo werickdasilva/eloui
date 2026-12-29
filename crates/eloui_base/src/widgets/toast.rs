@@ -618,6 +618,16 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_generic_container_role() {
+        let mut harness = test_support::harness(toast());
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("toast should have an access node");
+        assert_eq!(node.role(), Role::GenericContainer);
+    }
+
+    #[test]
     fn toast_starts_closed_with_pending_panel() {
         let widget = toast();
         assert!(!widget.open_state.get());

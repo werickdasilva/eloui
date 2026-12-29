@@ -546,7 +546,7 @@ impl Widget for ComboboxSearchBar {
 
                 match &key_event.key {
                     // Let Escape bubble to Overlay so it dismisses the dropdown.
-                    Key::Named(NamedKey::Escape) => return,
+                    Key::Named(NamedKey::Escape) => {}
                     Key::Named(NamedKey::ArrowDown) if is_down => {
                         ctx.mutate_later(self.creator, |mut combobox| {
                             let mut combobox = combobox.downcast::<Combobox>();

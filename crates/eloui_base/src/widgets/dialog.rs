@@ -599,6 +599,28 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_exposes_expanded_state() {
+        let mut harness = test_support::harness(dialog());
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("dialog should have an access node");
+        assert_eq!(node.role(), Role::GenericContainer);
+        assert_eq!(node.data().is_expanded(), Some(false));
+
+        harness.edit_root_widget(|mut widget| Dialog::open(&mut widget));
+        harness.redraw();
+        assert_eq!(
+            harness
+                .access_node(harness.root_tag())
+                .expect("dialog should have an access node")
+                .data()
+                .is_expanded(),
+            Some(true)
+        );
+    }
+
+    #[test]
     fn dialog_starts_closed_with_pending_panel() {
         let widget = dialog();
         assert!(!widget.open_state.get());

@@ -526,6 +526,37 @@ mod tests {
     }
 
     #[test]
+    fn accessibility_reports_toggled_and_disabled_state() {
+        let mut harness = test_support::harness(radio(false));
+        harness.redraw();
+        let node = harness
+            .access_node(harness.root_tag())
+            .expect("radio should have an access node");
+        assert_eq!(node.role(), Role::RadioButton);
+        assert_eq!(node.toggled(), Some(Toggled::False));
+        assert!(!node.is_disabled());
+
+        harness.edit_root_widget(|mut widget| Radio::set_checked(&mut widget, true));
+        harness.redraw();
+        assert_eq!(
+            harness
+                .access_node(harness.root_tag())
+                .expect("radio should have an access node")
+                .toggled(),
+            Some(Toggled::True)
+        );
+
+        let mut harness = test_support::harness(radio(true));
+        harness.redraw();
+        assert!(
+            harness
+                .access_node(harness.root_tag())
+                .expect("radio should have an access node")
+                .is_disabled()
+        );
+    }
+
+    #[test]
     fn click_selects_radio() {
         let mut harness = test_support::harness(radio(false));
         let tag = harness.root_tag();
