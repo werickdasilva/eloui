@@ -24,7 +24,8 @@ The workspace separates low-level widgets, theme tokens and high-level views:
   `IconSource`.
 
 In short: **widgets belong in `eloui_base`, theme tokens in `eloui_theme`,
-and views plus theme-to-widget integration in `eloui`.**
+and views plus theme-to-widget integration in `eloui`.** The integration test
+`crates/eloui/tests/architecture.rs` enforces these boundaries automatically.
 
 ## Adding a widget
 
